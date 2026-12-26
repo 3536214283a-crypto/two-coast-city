@@ -486,6 +486,9 @@ body.edit-layout .nh-drag {
 }
 body.edit-layout .nh-drag.dragging { outline-color: var(--cy); cursor: grabbing; box-shadow: 0 0 18px rgba(0, 240, 255, .55); }
 body.edit-layout #hud-tr { outline-offset: 4px; }
+/* 主菜单也能进自定义按钮布局：隐藏菜单/设置，显示 HUD 按钮供拖动 */
+body.edit-layout #menu, body.edit-layout #settings { display: none !important; }
+body.edit-layout:not(.in-game) #hud { opacity: 1 !important; }
 
 /* 固定定位后百分比尺寸会相对视口解析——这里还原为与游戏内一致的尺寸 */
 body.edit-layout .nh-drag.tbtn, .tbtn.nh-custom-pos {
@@ -595,7 +598,7 @@ body.edit-layout.edit-map #map-overlay { display: flex !important; }
 #menu .feature-row { gap: 5px; margin: 5px 0 9px; }
 #menu .feature-row span { font-size: clamp(8px, 1.55vh, 11.5px); padding: 3px 8px; }
 .menu-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 3px 0 6px; }
-.menu-buttons #start-btn { grid-column: 1 / -1; padding: 11px 20px; font-size: clamp(15px, 2.6vh, 21px); letter-spacing: 5px; }
+.menu-buttons #new-game-btn { grid-column: 1 / -1; padding: 11px 20px; font-size: clamp(15px, 2.6vh, 21px); letter-spacing: 5px; }
 .menu-buttons .btn { padding: 8px 10px; font-size: clamp(11px, 1.9vh, 14px); letter-spacing: 1px; width: 100%; }
 .menu-buttons .btn.disabled { opacity: .38; pointer-events: none; filter: grayscale(.5); }
 .save-info { font-size: clamp(9px, 1.55vh, 11.5px); color: #8fb7ca; margin: 3px 0 2px; letter-spacing: .5px; }
@@ -624,7 +627,7 @@ body.pseudo-fs #menu { background: linear-gradient(90deg, rgba(2,6,16,.95) 0%, r
   #menu .logo { font-size: clamp(30px, 9.5vh, 46px); }
   #menu .logo-sub, #menu .logo-cn { font-size: 11px; }
   .menu-buttons { gap: 6px; margin: 2px 0 4px; }
-  .menu-buttons #start-btn { padding: 7px 16px; font-size: 15px; }
+  .menu-buttons #new-game-btn { padding: 7px 16px; font-size: 15px; }
   .menu-buttons .btn { padding: 5px 8px; font-size: 11px; }
   #menu .quality-row { margin-top: 1px; }
   #menu .qbtn { padding: 3px 10px; font-size: 10px; }
@@ -635,4 +638,35 @@ body.pseudo-fs #menu { background: linear-gradient(90deg, rgba(2,6,16,.95) 0%, r
   #menu .logo-sub, #menu .logo-cn { display: none; }
   #menu .logo { font-size: 28px; }
   #menu .quality-row { display: none; }
+}
+
+/* ---------- v9 设置面板 ---------- */
+#settings { z-index: 9; }
+#settings .settings-panel { width: min(640px, 92vw); max-height: calc(100% - 20px); overflow-y: auto; padding: clamp(12px, 2.2vh, 22px) clamp(14px, 2.4vw, 28px); }
+#settings .pause-title { margin-bottom: clamp(6px, 1.2vh, 12px); }
+.set-grid { display: flex; flex-direction: column; gap: clamp(7px, 1.3vh, 12px); margin: 4px 0 clamp(8px, 1.6vh, 14px); }
+.set-row { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+.set-label { display: flex; justify-content: space-between; align-items: center; font-size: clamp(11px, 1.7vh, 14px); color: #c8ecfb; font-weight: 700; letter-spacing: .5px; }
+.set-label b { color: #ffe14a; font-weight: 800; font-variant-numeric: tabular-nums; }
+.set-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px; outline: none;
+  background: linear-gradient(90deg, rgba(0, 240, 255, .55), rgba(255, 45, 149, .55)); cursor: pointer;
+}
+.set-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%;
+  background: #e9fbff; border: 2px solid #00e5ff; box-shadow: 0 0 12px rgba(0, 240, 255, .65); cursor: pointer;
+}
+.set-slider::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: #e9fbff; border: 2px solid #00e5ff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, .65); cursor: pointer;
+}
+.set-actions { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.set-actions .btn { flex: 1 1 32%; padding: 8px 10px; font-size: clamp(10px, 1.5vh, 13px); letter-spacing: .5px; }
+.set-actions .btn.active { border-color: #4dffb0; color: #c9ffe8; box-shadow: 0 0 14px rgba(77, 255, 176, .25); }
+.set-note { font-size: clamp(9px, 1.35vh, 11.5px); color: #7ea7bb; line-height: 1.5; text-align: center; }
+.set-row .quality-row { justify-content: flex-start; }
+#settings .qbtn { padding: clamp(4px, .8vh, 7px) clamp(10px, 1.8vw, 18px); font-size: clamp(10px, 1.6vh, 13px); }
+#settings .btn.primary { margin-top: 2px; }
+@media (max-width: 560px) {
+  .set-actions .btn { flex: 1 1 100%; }
 }

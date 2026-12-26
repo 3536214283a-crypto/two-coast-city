@@ -78,6 +78,7 @@ if (!(/[?&]noenv=1/.test(location.search))) try {
 
 var camera = new T.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1200);
 camera.position.set(0, 9, 30);
+scene.add(camera);
 
 function makeSkyTexture() {
   var c = document.createElement('canvas'); c.width = 64; c.height = 512;
@@ -617,10 +618,22 @@ var torsoGeo = new T.CylinderGeometry(0.205, 0.155, 0.46, 12);
 var chestGeo = new T.SphereGeometry(0.2, 12, 8);
 var neckGeo = new T.CylinderGeometry(0.055, 0.065, 0.1, 8);
 var headGeo = new T.SphereGeometry(0.155, 14, 10);
-var hairGeo = new T.SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
-hairGeo.rotateX(-0.22);
+var hairGeo = new T.SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.43);
+hairGeo.rotateX(-0.06);
 var hairBackGeo = new T.BoxGeometry(0.26, 0.4, 0.1); hairBackGeo.translate(0, -0.18, 0);
-var visorGeo = new T.BoxGeometry(0.27, 0.075, 0.05);
+var visorGeo = new T.BoxGeometry(0.27, 0.032, 0.05);
+var eyeWhiteGeo = new T.SphereGeometry(0.03, 10, 8);
+var pupilGeo = new T.SphereGeometry(0.014, 8, 6);
+var browGeo = new T.BoxGeometry(0.06, 0.013, 0.013);
+var earGeo = new T.SphereGeometry(0.032, 8, 6);
+var mouthGeo = new T.BoxGeometry(0.062, 0.013, 0.02);
+var fingerGeo = new T.CapsuleGeometry(0.012, 0.032, 3, 6);
+var fingerGeo2 = new T.CapsuleGeometry(0.014, 0.045, 3, 6);
+var eyeWhiteMat = new T.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.35 });
+var pupilMat = new T.MeshStandardMaterial({ color: 0x1a2236, roughness: 0.2 });
+var lipMat = new T.MeshStandardMaterial({ color: 0x8a4a45, roughness: 0.6 });
+var badgeMat = new T.MeshStandardMaterial({ color: 0xe8f6ff, emissive: 0x45c8ff, emissiveIntensity: 0.55, roughness: 0.4 });
+var zipMat = new T.MeshStandardMaterial({ color: 0x9aa7b8, roughness: 0.3, metalness: 0.8 });
 var noseGeo = new T.BoxGeometry(0.04, 0.055, 0.05);
 var beltGeo = new T.CylinderGeometry(0.178, 0.178, 0.06, 12);
 
@@ -655,12 +668,14 @@ function makeHuman(opt) {
   var kneeL = new T.Group(); kneeL.position.set(0, -0.4, 0); legL.add(kneeL);
   var shinL = new T.Mesh(shinGeo, pantsMat); shinL.castShadow = true; kneeL.add(shinL);
   var shoeL = new T.Mesh(shoeGeo, bottomMat); shoeL.position.set(0, -0.43, 0.03); shoeL.castShadow = true; kneeL.add(shoeL);
+  var soleL = new T.Mesh(new T.BoxGeometry(0.135, 0.022, 0.275), bottomMat); soleL.position.set(0, -0.475, 0.03); kneeL.add(soleL);
 
   var legR = new T.Group(); legR.position.set(0.105, 0.93, 0); rig.add(legR);
   var thighR = new T.Mesh(thighGeo, pantsMat); thighR.castShadow = true; legR.add(thighR);
   var kneeR = new T.Group(); kneeR.position.set(0, -0.4, 0); legR.add(kneeR);
   var shinR = new T.Mesh(shinGeo, pantsMat); shinR.castShadow = true; kneeR.add(shinR);
   var shoeR = new T.Mesh(shoeGeo, bottomMat); shoeR.position.set(0, -0.43, 0.03); shoeR.castShadow = true; kneeR.add(shoeR);
+  var soleR = new T.Mesh(new T.BoxGeometry(0.135, 0.022, 0.275), bottomMat); soleR.position.set(0, -0.475, 0.03); kneeR.add(soleR);
 
   // 躯干
   var torso = new T.Group();
@@ -673,6 +688,12 @@ function makeHuman(opt) {
   var padGeo = new T.SphereGeometry(0.088, 10, 8);
   var shoulderPadL = new T.Mesh(padGeo, bottomMat); shoulderPadL.position.set(-0.255, 0.52, 0); shoulderPadL.scale.set(1, 0.7, 1); torso.add(shoulderPadL);
   var shoulderPadR = new T.Mesh(padGeo, bottomMat); shoulderPadR.position.set(0.255, 0.52, 0); shoulderPadR.scale.set(1, 0.7, 1); torso.add(shoulderPadR);
+  // v9 衣领 / 拉链 / 胸牌 / 口袋
+  var collar = new T.Mesh(new T.TorusGeometry(0.095, 0.022, 6, 14), bottomMat); collar.position.y = 0.615; collar.rotation.x = Math.PI / 2; torso.add(collar);
+  var zipper = new T.Mesh(new T.BoxGeometry(0.014, 0.5, 0.012), zipMat); zipper.position.set(0, 0.3, 0.155); torso.add(zipper);
+  var badge = new T.Mesh(new T.BoxGeometry(0.075, 0.045, 0.014), badgeMat); badge.position.set(0.1, 0.47, 0.15); torso.add(badge);
+  var pocketL = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.015), bottomMat); pocketL.position.set(-0.085, 0.16, 0.132); torso.add(pocketL);
+  var pocketR = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.015), bottomMat); pocketR.position.set(0.085, 0.16, 0.132); torso.add(pocketR);
 
   // 头
   var neck = new T.Mesh(neckGeo, skinMat); neck.position.y = 0.62; torso.add(neck);
@@ -684,8 +705,21 @@ function makeHuman(opt) {
   if (opt.longHair) {
     var hb = new T.Mesh(hairBackGeo, hairMat); hb.position.set(0, 0.13, -0.12); hb.rotation.x = -0.12; head.add(hb);
   }
-  var visor = new T.Mesh(visorGeo, visorMat); visor.position.set(0, 0.015, 0.135); head.add(visor);
+  var visor = new T.Mesh(visorGeo, visorMat); visor.position.set(0, 0.085, 0.125); head.add(visor);
   var nose = new T.Mesh(noseGeo, skinMat); nose.position.set(0, -0.045, 0.155); head.add(nose);
+  // v9 精细五官：眼白 + 瞳孔 + 眉毛 + 耳朵 + 嘴唇
+  for (var es = -1; es <= 1; es += 2) {
+    var ew = new T.Mesh(eyeWhiteGeo, eyeWhiteMat); ew.position.set(es * 0.056, 0.022, 0.132); ew.scale.set(1.05, 0.78, 0.55); head.add(ew);
+    var pp = new T.Mesh(pupilGeo, pupilMat); pp.position.set(es * 0.056, 0.022, 0.149); pp.scale.set(1, 1, 0.5); head.add(pp);
+    var bw = new T.Mesh(browGeo, hairMat); bw.position.set(es * 0.058, 0.062, 0.138); bw.rotation.z = -es * 0.12; bw.rotation.x = -0.25; head.add(bw);
+    var ear = new T.Mesh(earGeo, skinMat); ear.position.set(es * 0.148, 0.0, 0.0); ear.scale.set(0.55, 1, 0.8); head.add(ear);
+    var sb = new T.Mesh(new T.BoxGeometry(0.025, 0.09, 0.05), hairMat); sb.position.set(es * 0.135, 0.06, 0.02); head.add(sb);
+  }
+  var lip = new T.Mesh(mouthGeo, lipMat); lip.position.set(0, -0.078, 0.136); lip.scale.set(1, 1, 0.5); head.add(lip);
+  for (var hs = -2; hs <= 2; hs++) {
+    var strand = new T.Mesh(new T.BoxGeometry(0.045, 0.075, 0.06), hairMat);
+    strand.position.set(hs * 0.045, 0.105, 0.118 - Math.abs(hs) * 0.01); strand.rotation.x = -0.35; strand.rotation.z = hs * 0.08; head.add(strand);
+  }
 
   // 手臂
   var armL = new T.Group(); armL.position.set(-0.27, 0.5, 0); torso.add(armL);
@@ -693,12 +727,22 @@ function makeHuman(opt) {
   var elbowL = new T.Group(); elbowL.position.set(0, -0.3, 0); armL.add(elbowL);
   var foreL = new T.Mesh(forearmGeo, skinMat); foreL.castShadow = true; elbowL.add(foreL);
   var handL = new T.Mesh(handGeo, skinMat); handL.position.set(0, -0.27, 0); elbowL.add(handL);
+  for (var fl = 0; fl < 4; fl++) {
+    var fgL = new T.Mesh(fl === 0 ? fingerGeo2 : fingerGeo, skinMat);
+    fgL.position.set(-0.028 + fl * 0.017, -0.325, 0.01); fgL.rotation.x = 0.35; elbowL.add(fgL);
+  }
+  var thumbL = new T.Mesh(fingerGeo2, skinMat); thumbL.position.set(0.04, -0.27, 0.03); thumbL.rotation.z = -0.85; elbowL.add(thumbL);
 
   var armR = new T.Group(); armR.position.set(0.27, 0.5, 0); torso.add(armR);
   var upperR = new T.Mesh(upperArmGeo, topMat); upperR.castShadow = true; armR.add(upperR);
   var elbowR = new T.Group(); elbowR.position.set(0, -0.3, 0); armR.add(elbowR);
   var foreR = new T.Mesh(forearmGeo, skinMat); foreR.castShadow = true; elbowR.add(foreR);
   var handR = new T.Mesh(handGeo, skinMat); handR.position.set(0, -0.27, 0); elbowR.add(handR);
+  for (var fr = 0; fr < 4; fr++) {
+    var fgR = new T.Mesh(fr === 0 ? fingerGeo2 : fingerGeo, skinMat);
+    fgR.position.set(-0.028 + fr * 0.017, -0.325, 0.01); fgR.rotation.x = 0.35; elbowR.add(fgR);
+  }
+  var thumbR = new T.Mesh(fingerGeo2, skinMat); thumbR.position.set(-0.04, -0.27, 0.03); thumbR.rotation.z = 0.85; elbowR.add(thumbR);
 
   // 枪（握在右手）
   var gun = new T.Group();
@@ -783,6 +827,50 @@ playerObj.group.userData.entity = { kind: 'player', ref: player };
 scene.add(playerObj.group);
 
 var camYaw = 0, camPitch = 0.28;
+
+/* v9 第一人称持枪手臂与武器视图模型 */
+var fpView = new T.Group();
+fpView.position.set(0.34, -0.3, -0.55);
+fpView.visible = false;
+camera.add(fpView);
+(function buildFpViewModel() {
+  var skinMat = new T.MeshStandardMaterial({ color: 0xd8a37c, roughness: 0.62 });
+  var sleeveMat = new T.MeshStandardMaterial({ color: 0x0a2c3a, roughness: 0.75 });
+  var cuffMat = new T.MeshStandardMaterial({ color: 0x00d9ff, roughness: 0.5, emissive: 0x005a6b, emissiveIntensity: 0.5 });
+  var gloveMat = new T.MeshStandardMaterial({ color: 0x141a26, roughness: 0.8 });
+  var gunMat = new T.MeshStandardMaterial({ color: 0x14161d, roughness: 0.32, metalness: 0.85 });
+  var gunAccent = new T.MeshStandardMaterial({ color: 0x2a3345, roughness: 0.4, metalness: 0.7 });
+  function part(geo, mat, x, y, z, rx, ry, rz) {
+    var m = new T.Mesh(geo, mat); m.position.set(x, y, z);
+    if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
+    m.userData.noMerge = true; fpView.add(m); return m;
+  }
+  // 右臂（袖口 + 前臂 + 手）
+  part(new T.BoxGeometry(0.085, 0.085, 0.42), sleeveMat, 0.1, -0.11, 0.2, -0.35, 0.16, 0);
+  part(new T.BoxGeometry(0.095, 0.095, 0.06), cuffMat, 0.075, -0.085, 0.012, -0.35, 0.16, 0);
+  part(new T.BoxGeometry(0.07, 0.07, 0.16), skinMat, 0.045, -0.05, 0.03, -0.3, 0.1, 0);
+  part(new T.SphereGeometry(0.048, 10, 8), gloveMat, 0.035, -0.035, -0.035, 0, 0, 0);
+  // 左臂（托握辅助）
+  part(new T.BoxGeometry(0.075, 0.075, 0.42), sleeveMat, -0.15, -0.16, 0.18, -0.45, -0.6, 0.1);
+  part(new T.BoxGeometry(0.085, 0.085, 0.06), cuffMat, -0.115, -0.115, 0.02, -0.45, -0.6, 0.1);
+  part(new T.BoxGeometry(0.06, 0.06, 0.18), skinMat, -0.075, -0.075, -0.02, -0.2, 0.35, 0.2);
+  part(new T.SphereGeometry(0.045, 10, 8), gloveMat, -0.03, -0.055, -0.06, 0, 0, 0);
+  // 手枪
+  var gx = 0.02, gy = 0.02, gz = -0.1;
+  part(new T.BoxGeometry(0.05, 0.062, 0.25), gunMat, gx, gy, gz - 0.02);
+  part(new T.BoxGeometry(0.054, 0.02, 0.27), gunAccent, gx, gy + 0.04, gz - 0.02);
+  part(new T.CylinderGeometry(0.016, 0.016, 0.14, 10), gunMat, gx, gy + 0.02, gz - 0.2, Math.PI / 2, 0, 0);
+  part(new T.BoxGeometry(0.042, 0.11, 0.055), gunAccent, gx, gy - 0.075, gz + 0.06, 0.28, 0, 0);
+  part(new T.BoxGeometry(0.012, 0.04, 0.012), gunMat, gx, gy + 0.052, gz - 0.17);
+  // 枪口焰
+  var flashMat = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
+  var muzzleFlash = new T.Mesh(new T.ConeGeometry(0.055, 0.16, 8), flashMat);
+  muzzleFlash.rotation.x = Math.PI / 2; muzzleFlash.position.set(gx, gy + 0.02, gz - 0.33); muzzleFlash.visible = false; fpView.add(muzzleFlash);
+  var muzzleLight = new T.PointLight(0xffc46a, 0, 4, 2); muzzleLight.position.set(gx, gy + 0.02, gz - 0.3); fpView.add(muzzleLight);
+  fpView.userData.muzzle = muzzleFlash;
+  fpView.userData.muzzleLight = muzzleLight;
+})();
+var fpFlashT = 0, fpRecoil = 0;
 
 /* ---------------- 粒子特效（烟 / 火花） ---------------- */
 function sfxCrash() { sfxNoise(0.3, 0.32, 300); sfxTone(85, 0.22, 'sawtooth', 0.2, 38); }
@@ -1180,7 +1268,19 @@ function addCarInterior(chassis, spec, paint, styleName) {
   var swh = new T.Mesh(new T.BoxGeometry(0.31, 0.035, 0.035), carTrimMat); wheelGrp.add(swh);
   var swv = new T.Mesh(new T.BoxGeometry(0.035, 0.31, 0.035), carTrimMat); wheelGrp.add(swv);
   var hub = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.06, 10), chromeMat); hub.rotation.x = Math.PI / 2; wheelGrp.add(hub);
+  sw.userData.noMerge = true; swh.userData.noMerge = true; swv.userData.noMerge = true; hub.userData.noMerge = true;
   chassis.add(wheelGrp);
+  chassis.userData.steerWheel = wheelGrp;
+  // v9 车内细节：遮阳板、后视镜、脚垫、门板储物槽与扶手
+  var sunVisorL = new T.Mesh(new T.BoxGeometry(0.34, 0.02, 0.16), carSeatMatB); sunVisorL.position.set(-0.36, spec.beltY + 0.5, dashZ + 0.16); sunVisorL.rotation.x = 0.35; chassis.add(sunVisorL);
+  var sunVisorR = sunVisorL.clone(); sunVisorR.position.x = 0.36; chassis.add(sunVisorR);
+  var rearMirror = new T.Mesh(new T.BoxGeometry(0.22, 0.06, 0.03), carTrimMat); rearMirror.position.set(0, spec.beltY + 0.47, dashZ + 0.1); chassis.add(rearMirror);
+  var matL = new T.Mesh(new T.BoxGeometry(0.5, 0.02, 0.66), carFloorMat); matL.position.set(-0.38, spec.beltY - 0.05, dashZ - 0.86); chassis.add(matL);
+  var matR = matL.clone(); matR.position.x = 0.38; chassis.add(matR);
+  for (var dv = -1; dv <= 1; dv += 2) {
+    var doorPocket = new T.Mesh(new T.BoxGeometry(0.05, 0.16, 1.4), carDashMat); doorPocket.position.set(dv * (half - 0.16), spec.beltY - 0.02, (frontBase + rearBase) / 2 + 0.2); chassis.add(doorPocket);
+    var armRest = new T.Mesh(new T.BoxGeometry(0.08, 0.05, 0.7), carSeatMatB); armRest.position.set(dv * (half - 0.15), spec.beltY + 0.09, (frontBase + rearBase) / 2 + 0.2); chassis.add(armRest);
+  }
   // 排挡
   var gear = new T.Mesh(new T.BoxGeometry(0.07, 0.2, 0.07), chromeMat); gear.position.set(0.01, spec.beltY + 0.28, dashZ - 0.62); gear.rotation.x = -0.2; chassis.add(gear);
   var consoleBox = new T.Mesh(new T.BoxGeometry(0.24, 0.26, 0.9), carDashMat); consoleBox.position.set(0, spec.beltY - 0.02, dashZ - 0.48); chassis.add(consoleBox);
@@ -1352,7 +1452,9 @@ function buildBusMesh(colorHex, busName) {
   busWheel.add(new T.Mesh(new T.TorusGeometry(0.26, 0.035, 8, 22), dark));
   var bwh = new T.Mesh(new T.BoxGeometry(0.5, 0.05, 0.05), dark); busWheel.add(bwh);
   var bwv = new T.Mesh(new T.BoxGeometry(0.05, 0.5, 0.05), dark); busWheel.add(bwv);
+  busWheel.children.forEach(function (o) { if (o.userData) o.userData.noMerge = true; });
   chassis.add(busWheel);
+  chassis.userData.steerWheel = busWheel;
   var col = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.5, 8), dark); col.rotation.x = -1.0; col.position.set(-0.72, 1.72, 4.22); chassis.add(col);
   var driverSeat = new T.Group(); driverSeat.position.set(-0.72, 0.58, 3.45);
   var dsBase = new T.Mesh(new T.BoxGeometry(0.62, 0.14, 0.56), seatFrame); dsBase.position.y = 0.36; driverSeat.add(dsBase);
@@ -1914,7 +2016,7 @@ function initAudio() {
   if (!AC) return;
   audio.ctx = new AC();
   audio.master = audio.ctx.createGain();
-  audio.master.gain.value = 0.5;
+  audio.master.gain.value = (typeof settings !== 'undefined' && settings) ? settings.volume : 0.5;
   audio.master.connect(audio.ctx.destination);
 }
 function getNoise(ctx) {
@@ -1995,6 +2097,19 @@ var markerOn = false, markerPos = { x: 0, z: 0 }, markerGroup = null, markerMats
 var rockets = [], explosions = [];
 var tracers = [], hitmarkerT = 0;
 var quality = 'high', autoQuality = true, lowFpsCount = 0, qualityApplied = false, resScale = 1;
+
+/* ---------------- v9 用户设置（灵敏度 / 音量） ---------------- */
+var SETTINGS_KEY = 'sloyat_settings_v1';
+var settings = { sensitivity: 1, touchSensitivity: 1, volume: 0.5 };
+try {
+  var sd = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+  if (sd && typeof sd === 'object') {
+    if (typeof sd.sensitivity === 'number') settings.sensitivity = clamp(sd.sensitivity, 0.3, 2.5);
+    if (typeof sd.touchSensitivity === 'number') settings.touchSensitivity = clamp(sd.touchSensitivity, 0.3, 2.5);
+    if (typeof sd.volume === 'number') settings.volume = clamp(sd.volume, 0, 1);
+  }
+} catch (e) {}
+function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
 
 /* HUD 缓存 */
 var ui = {};
@@ -2428,6 +2543,7 @@ function startReload() {
   var w = currentWeapon(), st = wstate();
   if (player.reloading > 0 || st.mag >= w.mag || st.reserve <= 0) return;
   player.reloading = w.reload * HEROES[heroIdx].reloadMul;
+  fpRecoil = 0.4;
   sfxReload();
   updateWeaponHud();
 }
@@ -2486,6 +2602,7 @@ function tryFire() {
   }
   st.mag--;
   player.fireCd = 60 / w.rpm;
+  fpRecoil = 1; fpFlashT = 0.06;
   sfxShot(w);
   camera.getWorldDirection(tv1);
   var origin = tv2.copy(camera.position);
@@ -5020,7 +5137,7 @@ var INTERIORS = (function () {
     var tx = new T.CanvasTexture(cv); tx.anisotropy = 4;
     return new T.Mesh(new T.PlaneGeometry(3.2, 0.8), new T.MeshBasicMaterial({ map: tx, transparent: false }));
   }
-  function buildRoom(b) {
+  function buildRoomLegacy(b) {
     if (rooms[b.idx]) return rooms[b.idx];
     var ox = 1200 + (b.idx % 16) * 20, oz = 1200 + Math.floor(b.idx / 16) * 20;
     var rw = Math.max(6.4, b.w - 1.0), rd = Math.max(6.4, b.d - 1.0), rh = 3.3;
@@ -5106,6 +5223,563 @@ var INTERIORS = (function () {
     rooms[b.idx] = room;
     return room;
   }
+/* ===== v9 主题建筑室内：按楼名主题化的 16 种精细内景，全部带碰撞 ===== */
+var THEME_META = [
+  { key: 'hq', sub: '金湾集团总部 · CORPORATE HQ', floor: 0x2f3646, wall: 0xd2d9e4, accent: 0x00d9ff, light: 0xdff2ff },
+  { key: 'finance', sub: '银镜金融中心 · FINANCE', floor: 0x3b3f46, wall: 0xdde6ee, accent: 0x7fe8ff, light: 0xe6f8ff },
+  { key: 'mall', sub: '霜鸦商厦 · SHOPPING MALL', floor: 0x3a3146, wall: 0xd8cfc8, accent: 0xff8a2a, light: 0xffe8d2 },
+  { key: 'apt', sub: '霓虹公寓 · RESIDENCES', floor: 0x3a3540, wall: 0xcfc7dc, accent: 0xff2d95, light: 0xffd9ec },
+  { key: 'hotel', sub: '白鸥酒店 · HOTEL', floor: 0x332f45, wall: 0xd9d2c4, accent: 0xffd36b, light: 0xffeccb },
+  { key: 'pottery', sub: '赤陶工坊 · POTTERY STUDIO', floor: 0x4a3328, wall: 0xd8bfae, accent: 0xff7a4a, light: 0xffd8be },
+  { key: 'bank', sub: '海汐银行 · BANK', floor: 0x2a3d3f, wall: 0xd6e4e4, accent: 0x39ffd0, light: 0xdffff6 },
+  { key: 'store', sub: '斯洛亚特百货 · DEPARTMENT STORE', floor: 0x3e3446, wall: 0xe0d6e6, accent: 0xff5fb2, light: 0xffe2f2 },
+  { key: 'cowork', sub: '苔原泽商务楼 · CO-WORKING', floor: 0x2f3d36, wall: 0xd2ddd4, accent: 0x9dff7a, light: 0xe4ffe0 },
+  { key: 'cinema', sub: '夜汐影城 · CINEMA', floor: 0x35283f, wall: 0xcabfd6, accent: 0xb06bff, light: 0xe6d8ff },
+  { key: 'news', sub: '斯洛亚特时报 · NEWSROOM', floor: 0x3a3a32, wall: 0xd6d5c9, accent: 0x8fb4ff, light: 0xe6edff },
+  { key: 'harbor', sub: '黑锚港务 · HARBOR OFFICE', floor: 0x2e3a47, wall: 0xc9d5dd, accent: 0xff9a3d, light: 0xffe6cf },
+  { key: 'design', sub: '海晶设计所 · DESIGN STUDIO', floor: 0x2c3b48, wall: 0xccd8e2, accent: 0x5fe8ff, light: 0xdbf8ff },
+  { key: 'law', sub: '潮声律所 · LAW OFFICE', floor: 0x3d3327, wall: 0xd8cbbb, accent: 0xffb347, light: 0xffe6bd },
+  { key: 'apt2', sub: '星港公寓 · RESIDENCES', floor: 0x323f50, wall: 0xccd4e0, accent: 0x69a8ff, light: 0xdce8ff },
+  { key: 'cafe', sub: '雾港咖啡楼 · CAFE', floor: 0x3b2f25, wall: 0xd7c3ae, accent: 0xffb26a, light: 0xffe0bc }
+];
+
+function buildRoom(b) { return buildThemedRoom(b); }
+
+function buildThemedRoom(b) {
+  if (rooms[b.idx]) return rooms[b.idx];
+  var theme = b.idx % 16, info = THEME_META[theme];
+  var ox = 1200 + (b.idx % 16) * 20, oz = 1200 + Math.floor(b.idx / 16) * 20;
+  var rw = Math.max(7.2, b.w - 1.0), rd = Math.max(7.2, b.d - 1.0), rh = 3.4;
+  var accent = info.accent;
+  var g = new T.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
+  var floorMat = new T.MeshStandardMaterial({ color: info.floor, roughness: 0.55, metalness: 0.18 });
+  var wallMat = new T.MeshStandardMaterial({ color: info.wall, roughness: 0.74, metalness: 0.05, side: T.DoubleSide });
+  var trimMat = new T.MeshStandardMaterial({ color: 0x151d2b, roughness: 0.45, metalness: 0.5 });
+  var accentMat = new T.MeshBasicMaterial({ color: accent });
+  var woodMat = new T.MeshStandardMaterial({ color: 0x6d4a2e, roughness: 0.6, metalness: 0.05 });
+  var darkMat = new T.MeshStandardMaterial({ color: 0x161b26, roughness: 0.5, metalness: 0.4 });
+  var steelMat = new T.MeshStandardMaterial({ color: 0x9aa6b8, roughness: 0.24, metalness: 0.85 });
+  var creamMat = new T.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.7 });
+  var glassMat = new T.MeshStandardMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.2 });
+  var blackMat = new T.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.55, metalness: 0.3 });
+  var blocks = [];
+  function addBlock(x, z, hw, hd) { blocks.push({ x1: x - hw, x2: x + hw, z1: z - hd, z2: z + hd }); }
+  function box(x, y, z, sx, sy, sz, mat) { var m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); g.add(m); return m; }
+  function boxB(x, y, z, sx, sy, sz, mat, hw, hd) { var m = box(x, y, z, sx, sy, sz, mat); addBlock(x, z, hw === undefined ? sx / 2 : hw, hd === undefined ? sz / 2 : hd); return m; }
+  function cylB(x, y, z, r1, r2, h, mat, seg, hw) {
+    var m = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg || 12), mat); m.position.set(x, y, z); g.add(m);
+    if (hw) addBlock(x, z, hw, hw); return m;
+  }
+  function sphere(x, y, z, r, mat, sx, sy, sz) { var m = new T.Mesh(new T.SphereGeometry(r, 12, 9), mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); g.add(m); return m; }
+  function textSign(text, sub, w, h, bg, fg, accentCss) {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.max(96, Math.round(512 * h / w));
+    var c = cv.getContext('2d');
+    c.fillStyle = bg || '#07101e'; c.fillRect(0, 0, cv.width, cv.height);
+    c.strokeStyle = accentCss || '#4de8ff'; c.lineWidth = 5; c.strokeRect(6, 6, cv.width - 12, cv.height - 12);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = fg || '#eafcff'; c.font = 'bold ' + Math.round(cv.height * 0.42) + 'px sans-serif';
+    c.fillText(text, cv.width / 2, sub ? cv.height * 0.4 : cv.height * 0.5);
+    if (sub) { c.fillStyle = accentCss || '#7ad9ee'; c.font = Math.round(cv.height * 0.2) + 'px sans-serif'; c.fillText(sub, cv.width / 2, cv.height * 0.75); }
+    var tx = new T.CanvasTexture(cv); tx.anisotropy = 4;
+    return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tx }));
+  }
+  function poster(title, sub, w, h, bg, fg) {
+    var p = textSign(title, sub, w, h, bg || '#141230', fg || '#fff7e8', '#ffcc66');
+    p.material.side = T.DoubleSide; return p;
+  }
+  function posterAt(title, sub, w, h, bg, fg, x, y, z, ry) {
+    var p = poster(title, sub, w, h, bg, fg);
+    p.position.set(x, y, z); if (ry) p.rotation.y = ry; g.add(p); return p;
+  }
+  function chair(x, z, ry, mat) {
+    var c = new T.Group(); c.position.set(x, 0.11, z); c.rotation.y = ry || 0; g.add(c);
+    var m = mat || trimMat;
+    function cb(dx, dy, dz, sx, sy, sz, mm) { var q = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mm || m); q.position.set(dx, dy, dz); c.add(q); }
+    cb(0, 0.46, 0, 0.46, 0.07, 0.46); cb(0, 0.76, -0.2, 0.46, 0.48, 0.07);
+    cb(-0.19, 0.22, -0.18, 0.05, 0.44, 0.05, trimMat); cb(0.19, 0.22, -0.18, 0.05, 0.44, 0.05, trimMat);
+    cb(-0.19, 0.22, 0.18, 0.05, 0.44, 0.05, trimMat); cb(0.19, 0.22, 0.18, 0.05, 0.44, 0.05, trimMat);
+    addBlock(x, z, 0.3, 0.3);
+  }
+  function table(x, z, sx, sz, mat, h) {
+    h = h || 0.76;
+    boxB(x, 0.11 + h - 0.04, z, sx, 0.08, sz, mat || woodMat, sx / 2, sz / 2);
+    box(x - sx / 2 + 0.12, 0.11 + (h - 0.08) / 2, z - sz / 2 + 0.12, 0.08, h - 0.08, 0.08, trimMat);
+    box(x + sx / 2 - 0.12, 0.11 + (h - 0.08) / 2, z - sz / 2 + 0.12, 0.08, h - 0.08, 0.08, trimMat);
+    box(x - sx / 2 + 0.12, 0.11 + (h - 0.08) / 2, z + sz / 2 - 0.12, 0.08, h - 0.08, 0.08, trimMat);
+    box(x + sx / 2 - 0.12, 0.11 + (h - 0.08) / 2, z + sz / 2 - 0.12, 0.08, h - 0.08, 0.08, trimMat);
+  }
+  function sofa(x, z, ry, w) {
+    var c = new T.Group(); c.position.set(x, 0.11, z); c.rotation.y = ry || 0; g.add(c);
+    var m = new T.MeshStandardMaterial({ color: 0x33465e, roughness: 0.9 });
+    function sb(dx, dy, dz, sx, sy, sz, mm) { var q = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mm || m); q.position.set(dx, dy, dz); c.add(q); }
+    w = w || 2.2;
+    sb(0, 0.28, 0, w, 0.36, 0.86); sb(0, 0.52, -0.36, w, 0.52, 0.16);
+    sb(-w / 2 + 0.08, 0.46, 0, 0.14, 0.46, 0.86); sb(w / 2 - 0.08, 0.46, 0, 0.14, 0.46, 0.86);
+    if (ry) addBlock(x, z, 0.9, w / 2); else addBlock(x, z, w / 2, 0.6);
+  }
+  function plant(px, pz, tall) {
+    var pot = new T.Mesh(new T.CylinderGeometry(0.22, 0.17, 0.4, 10), trimMat); pot.position.set(px, 0.31, pz); g.add(pot);
+    sphere(px, tall ? 1.25 : 0.95, pz, 0.4, new T.MeshStandardMaterial({ color: 0x1f7a52, roughness: 0.85 }), 1, tall ? 1.7 : 1.35, 1);
+    addBlock(px, pz, 0.22, 0.22);
+  }
+  function mannequin(x, z, ry, color) {
+    var c = new T.Group(); c.position.set(x, 0.11, z); c.rotation.y = ry || 0; g.add(c);
+    var m = new T.MeshStandardMaterial({ color: color || 0xe8e2d4, roughness: 0.5 });
+    var body = new T.Mesh(new T.CylinderGeometry(0.19, 0.14, 0.62, 10), m); body.position.y = 1.12; c.add(body);
+    var head = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), m); head.position.y = 1.56; c.add(head);
+    var legL = new T.Mesh(new T.CylinderGeometry(0.06, 0.055, 0.62, 8), m); legL.position.set(-0.09, 0.51, 0); c.add(legL);
+    var legR = legL.clone(); legR.position.x = 0.09; c.add(legR);
+    var armL = new T.Mesh(new T.CylinderGeometry(0.05, 0.045, 0.48, 8), m); armL.position.set(-0.27, 1.14, 0); c.add(armL);
+    var armR = armL.clone(); armR.position.x = 0.27; c.add(armR);
+    var base = new T.Mesh(new T.CylinderGeometry(0.3, 0.32, 0.06, 16), trimMat); base.position.y = 0.15; c.add(base);
+    addBlock(x, z, 0.28, 0.28);
+  }
+
+  /* ---- 墙体 / 地板 / 天花：与外观一致的封闭内景 ---- */
+  var floor = new T.Mesh(new T.BoxGeometry(rw, 0.1, rd), floorMat); floor.position.y = 0.06; floor.receiveShadow = true; g.add(floor);
+  for (var t = 0; t < 4; t++) {
+    var line = new T.Mesh(new T.BoxGeometry(rw - 0.4, 0.012, 0.035), new T.MeshBasicMaterial({ color: 0x8fa4be, transparent: true, opacity: 0.2 }));
+    line.position.set(0, 0.114, -rd / 4 + t * rd / 4); g.add(line);
+  }
+  var rug = new T.Mesh(new T.PlaneGeometry(rw * 0.4, rd * 0.3), new T.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.2 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.12, 0.3); g.add(rug);
+  box(0, rh / 2, -rd / 2, rw, rh, 0.14, wallMat);
+  box(-rw / 2, rh / 2, 0, 0.14, rh, rd, wallMat);
+  box(rw / 2, rh / 2, 0, 0.14, rh, rd, wallMat);
+  var doorW = 2.2, fw = (rw - doorW) / 2;
+  box(-(doorW / 2 + fw / 2), rh / 2, rd / 2, fw, rh, 0.14, wallMat);
+  box(doorW / 2 + fw / 2, rh / 2, rd / 2, fw, rh, 0.14, wallMat);
+  box(0, 2.65 + (rh - 2.65) / 2, rd / 2, doorW, rh - 2.65, 0.14, wallMat);
+  box(0, rh, 0, rw, 0.12, rd, new T.MeshStandardMaterial({ color: 0x252d3c, roughness: 0.85 }));
+  box(0, 0.24, -rd / 2 + 0.1, rw * 0.8, 0.09, 0.03, accentMat);
+  var sign = textSign(b.name, info.sub, 3.6, 0.9);
+  sign.position.set(0, 2.45, -rd / 2 + 0.1); g.add(sign);
+  for (var li = 0; li < 4; li++) {
+    var lp = new T.Mesh(new T.BoxGeometry(1.15, 0.04, 0.26), new T.MeshBasicMaterial({ color: 0xfff3dc }));
+    lp.position.set((li % 2 === 0 ? -1 : 1) * rw * 0.24, rh - 0.08, (li < 2 ? -1 : 1) * rd * 0.2); g.add(lp);
+  }
+  box(0, 0.12, rd / 2 - 0.8, 2.2, 0.02, 1.3, new T.MeshBasicMaterial({ color: 0x242e40 }));
+  box(0, 2.66, rd / 2 - 0.08, 2.25, 0.08, 0.06, new T.MeshBasicMaterial({ color: 0x55ff9a }));
+  plant(-rw / 2 + 0.6, rd / 2 - 0.75); plant(rw / 2 - 0.6, -rd / 2 + 0.7, true);
+  if (!roomLight) { roomLight = new T.PointLight(0xffe6c2, 1.35, 20, 1.6); scene.add(roomLight); }
+
+  var xL = -rw / 2, xR = rw / 2, zB = -rd / 2, zF = rd / 2;
+
+  if (theme === 0) {
+    /* 金湾大厦：集团总部大堂——前台、电梯、玻璃会议室、企业展厅 */
+    boxB(0, 0.11 + 0.56, zB + 1.45, 4.2, 1.08, 0.62, trimMat, 2.2, 0.5);
+    box(0, 0.11 + 1.2, zB + 1.45, 4.4, 0.08, 0.84, woodMat);
+    box(0, 0.11 + 0.78, zB + 1.77, 3.5, 0.06, 0.03, accentMat);
+    box(0.7, 0.11 + 1.5, zB + 1.36, 0.72, 0.42, 0.05, new T.MeshBasicMaterial({ color: 0x62dfff }));
+    box(0.7, 0.11 + 1.32, zB + 1.36, 0.12, 0.26, 0.1, trimMat);
+    var hqLogo = textSign('金湾集团', 'GOLDEN BAY GROUP', 3.0, 0.8, '#06121e', '#eafcff', '#00d9ff');
+    hqLogo.position.set(0, 2.62, zB + 0.1); g.add(hqLogo);
+    box(rw / 2 - 2.1, 1.44, zB + 0.1, 1.55, 2.5, 0.08, steelMat);
+    box(rw / 2 - 2.1, 1.44, zB + 0.16, 0.04, 2.5, 0.1, trimMat);
+    box(rw / 2 - 2.1, 2.78, zB + 0.2, 0.4, 0.16, 0.04, new T.MeshBasicMaterial({ color: 0x39ff88 }));
+    sofa(xL + 0.75, 0.5, 0, 2.2);
+    table(xL + 2.0, 0.5, 0.9, 1.2, woodMat, 0.5);
+    box(xL + 0.2, 1.9, zB + 3.0, 0.06, 1.9, 1.6, glassMat);
+    table(xL + 1.9, zB + 3.0, 2.0, 0.9, woodMat);
+    chair(xL + 1.9, zB + 2.2, 0, trimMat); chair(xL + 1.9, zB + 3.8, Math.PI, trimMat);
+    posterAt('年度业绩', 'GOLDEN BAY · 2049', 1.2, 0.8, '#0a1a2a', '#9ff4ff', xL + 0.12, 1.7, -0.2, Math.PI / 2);
+  } else if (theme === 1) {
+    /* 银镜中心：金融中心——柜台、ATM、行情大屏 */
+    boxB(xL + 1.05, 0.6, -0.5, 0.85, 1.0, 4.2, woodMat, 0.45, 2.1);
+    box(xL + 1.05, 1.13, -0.5, 0.95, 0.06, 4.3, steelMat);
+    for (var ti = 0; ti < 3; ti++) {
+      var tz = -1.5 + ti * 1.0;
+      box(xL + 1.05, 1.75, tz, 0.04, 1.2, 0.04, steelMat);
+      box(xL + 1.45, 1.55, tz, 0.5, 0.36, 0.04, new T.MeshBasicMaterial({ color: 0x62dfff }));
+      box(xL + 0.72, 1.0, tz + 0.2, 0.3, 0.2, 0.2, darkMat);
+    }
+    boxB(xR - 0.48, 1.05, 0.5, 0.85, 1.4, 1.6, darkMat, 0.46, 0.8);
+    box(xR - 0.93, 1.35, 0.2, 0.04, 0.5, 0.6, new T.MeshBasicMaterial({ color: 0x71f3ff }));
+    box(xR - 0.93, 1.35, 1.0, 0.04, 0.5, 0.6, new T.MeshBasicMaterial({ color: 0x71f3ff }));
+    var ticker = poster('银镜行情   +2.48%   SLOYAT INDEX', 'MIRROR EXCHANGE · LIVE', 3.4, 1.1, '#03121a', '#5fffcf');
+    ticker.position.set(0.5, 2.35, zB + 0.1); g.add(ticker);
+    posterAt('银镜金融中心', '存款 · 理财 · 外汇', 2.0, 0.7, '#04121c', '#bfefff', rw / 2 - 2.4, 2.35, zB + 0.12, 0);
+    boxB(-0.8, 1.05, 2.5, 0.06, 1.9, 0.06, steelMat, 0.25, 0.25);
+    box(-0.4, 1.15, 2.5, 0.8, 0.05, 0.05, new T.MeshBasicMaterial({ color: 0x9ff4ff }));
+    chair(0.2, 2.6, Math.PI / 2, trimMat);
+  } else if (theme === 2) {
+    /* 霜鸦商厦：服装货架、模特、扶梯、促销台 */
+    boxB(xL + 0.75, 1.05, -1.0, 0.55, 1.85, 3.2, steelMat, 0.42, 1.65);
+    box(xL + 0.75, 1.95, -1.0, 0.6, 0.06, 3.3, woodMat);
+    for (var rh = 0; rh < 4; rh++) {
+      var rc = [0xff7a2a, 0x39c58a, 0xb44dff, 0xffd23f][rh];
+      box(xL + 1.05, 1.72, -2.1 + rh * 0.7, 0.12, 0.52, 0.44, new T.MeshStandardMaterial({ color: rc, roughness: 0.8 }));
+    }
+    mannequin(xR - 1.3, -0.6, -0.5, 0xe8e2d4); mannequin(xR - 1.3, 0.6, 0.4, 0xd9d2c4);
+    boxB(xR - 0.5, 1.2, 2.4, 0.8, 1.5, 1.6, woodMat, 0.45, 0.85);
+    box(xR - 0.98, 1.5, 2.4, 0.04, 0.9, 1.2, glassMat);
+    box(xR - 0.5, 2.0, 2.4, 0.9, 0.06, 1.7, woodMat);
+    var steps = 6, stepD = 0.42, stepX = xR - 1.6;
+    for (var st = 0; st < steps; st++) box(stepX, 0.11 + st * 0.24, 1.6 - st * stepD, 1.1, 0.22, stepD, steelMat);
+    box(stepX - 0.6, 0.11 + 0.7, 0.5, 0.06, 0.06, 2.8, new T.MeshBasicMaterial({ color: 0xff8a2a }));
+    box(stepX + 0.6, 0.11 + 0.7, 0.5, 0.06, 0.06, 2.8, new T.MeshBasicMaterial({ color: 0xff8a2a }));
+    addBlock(stepX, 1.2, 0.6, 1.6);
+    var mallSign = textSign('霜鸦商厦', 'FASHION · LIFESTYLE · 3F', 3.0, 0.8, '#180c16', '#ffe6c2', '#ff8a2a');
+    mallSign.position.set(0.2, 2.5, zB + 0.12); g.add(mallSign);
+    posterAt('SALE', '全场 5 折起', 1.2, 1.4, '#3a0d10', '#ffd23f', xR - 0.15, 2.0, 0.3, -Math.PI / 2);
+  } else if (theme === 3) {
+    /* 霓虹公寓：信箱墙、快递柜、 lounge 沙发、单车 */
+    for (var mx = 0; mx < 4; mx++) for (var my = 0; my < 3; my++) {
+      var mb = box(xL + 0.18, 0.5 + my * 0.38, -1.2 + mx * 0.42, 0.16, 0.3, 0.36, steelMat);
+      box(xL + 0.27, 0.58 + my * 0.38, -1.2 + mx * 0.42, 0.02, 0.04, 0.18, accentMat);
+    }
+    addBlock(xL + 0.35, -0.55, 0.3, 0.9);
+    boxB(xR - 0.42, 1.16, -0.5, 0.7, 2.1, 1.8, darkMat, 0.4, 0.95);
+    box(xR - 0.79, 1.35, -0.5, 0.04, 0.66, 1.1, new T.MeshBasicMaterial({ color: 0x71f3ff }));
+    for (var lk = 0; lk < 3; lk++) box(xR - 0.79, 0.72 + lk * 0.24, -1.0 + (lk % 2) * 0.9, 0.04, 0.06, 0.5, accentMat);
+    sofa(xL + 0.75, 1.0, 0, 2.0);
+    table(xL + 2.0, 1.0, 0.8, 1.0, woodMat, 0.5);
+    /* 单车 */
+    var bike = new T.Group(); bike.position.set(xR - 1.4, 0.11, 2.2); g.add(bike);
+    var wheelGeo = new T.TorusGeometry(0.34, 0.045, 8, 18); var wm = new T.MeshStandardMaterial({ color: 0x0c111a, roughness: 0.7 });
+    var w1 = new T.Mesh(wheelGeo, wm); w1.position.set(0, 0.34, -0.48); w1.rotation.y = Math.PI / 2; bike.add(w1);
+    var w2 = new T.Mesh(wheelGeo, wm); w2.position.set(0, 0.34, 0.48); w2.rotation.y = Math.PI / 2; bike.add(w2);
+    var bfr = new T.Mesh(new T.BoxGeometry(0.06, 0.06, 0.95), steelMat); bfr.position.y = 0.55; bike.add(bfr);
+    var bst = new T.Mesh(new T.BoxGeometry(0.05, 0.4, 0.06), accentMat); bst.position.set(0, 0.75, 0.38); bike.add(bst);
+    box(0, 0.95, 0.4, 0.36, 0.05, 0.06, darkMat);
+    addBlock(xR - 1.4, 2.2, 0.3, 0.6);
+    var aptSign = textSign('霓虹公寓', 'NEON RESIDENCES · 24H', 3.0, 0.8, '#150a18', '#ffe6f6', '#ff2d95');
+    aptSign.position.set(0.2, 2.5, zB + 0.12); g.add(aptSign);
+    box(rw / 2 - 2.2, 1.44, zB + 0.1, 1.55, 2.5, 0.08, steelMat);
+    box(rw / 2 - 2.2, 1.44, zB + 0.16, 0.04, 2.5, 0.1, trimMat);
+  } else if (theme === 4) {
+    /* 白鸥酒店：前台、吊灯、沙发会客区、行李车 */
+    boxB(0, 0.11 + 0.56, zB + 1.5, 4.6, 1.1, 0.66, new T.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.5, metalness: 0.3 }), 2.35, 0.55);
+    box(0, 0.11 + 1.22, zB + 1.5, 4.8, 0.08, 0.86, new T.MeshStandardMaterial({ color: 0xc9a25e, roughness: 0.3, metalness: 0.7 }));
+    box(0, 0.11 + 0.78, zB + 1.84, 3.6, 0.06, 0.03, accentMat);
+    sphere(1.2, 1.5, zB + 1.4, 0.12, new T.MeshStandardMaterial({ color: 0xffd36b, emissive: 0x6b4b10, emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.9 }));
+    var ch = new T.Group(); ch.position.set(0, 2.75, 0); g.add(ch);
+    var ring = new T.Mesh(new T.TorusGeometry(0.9, 0.045, 8, 24), new T.MeshBasicMaterial({ color: 0xd9a94a })); ring.rotation.x = Math.PI / 2; ch.add(ring);
+    for (var cg = 0; cg < 8; cg++) { var ang = cg / 8 * TAU; var bulb = new T.Mesh(new T.SphereGeometry(0.075, 8, 6), new T.MeshBasicMaterial({ color: 0xffe9a8 })); bulb.position.set(Math.cos(ang) * 0.9, -0.12, Math.sin(ang) * 0.9); ch.add(bulb); }
+    sofa(xL + 0.75, 0.7, 0, 2.0); sofa(xR - 0.75, 0.7, Math.PI, 2.0);
+    table(0, 0.8, 1.3, 0.8, woodMat, 0.5);
+    /* 行李车 */
+    var cart = new T.Group(); cart.position.set(xR - 1.2, 0.11, -1.6); g.add(cart);
+    box(0, 0.08, 0, 0.7, 0.08, 1.1, steelMat);
+    box(-0.33, 0.9, 0, 0.04, 1.7, 0.04, steelMat); box(0.33, 0.9, 0, 0.04, 1.7, 0.04, steelMat);
+    box(0, 1.75, 0.5, 0.68, 0.05, 0.05, steelMat);
+    var sc = box(0, 0.35, -0.2, 0.55, 0.42, 0.75, new T.MeshStandardMaterial({ color: 0x9b3b4f, roughness: 0.6 }));
+    box(0, 0.68, -0.15, 0.5, 0.26, 0.6, new T.MeshStandardMaterial({ color: 0x2c3f6e, roughness: 0.7 }));
+    box(0, 0.92, -0.1, 0.4, 0.2, 0.45, new T.MeshStandardMaterial({ color: 0xb98a3a, roughness: 0.6 }));
+    addBlock(xR - 1.2, -1.6, 0.45, 0.7);
+    var hotelSign = textSign('白鸥酒店', 'WHITE GULL HOTEL · SINCE 1968', 3.2, 0.85, '#120e1e', '#fff3d6', '#ffd36b');
+    hotelSign.position.set(0, 2.55, zB + 0.12); g.add(hotelSign);
+    chair(xL + 1.8, 2.6, Math.PI / 4, trimMat);
+    posterAt('ROOM SERVICE · 24H', '白鸥酒店 · 客房服务', 1.6, 0.6, '#140f20', '#ffe9b8', xL + 0.12, 1.9, 1.8, Math.PI / 2);
+  } else if (theme === 5) {
+    /* 赤陶工坊：工作台、拉坯机、陶窑、陶罐架 */
+    boxB(xL + 0.95, 0.11 + 0.45, 0.2, 1.0, 0.9, 3.0, woodMat, 0.55, 1.55);
+    box(xL + 0.95, 0.11 + 0.92, 0.2, 1.06, 0.06, 3.1, darkMat);
+    for (var pot = 0; pot < 4; pot++) {
+      var px = xL + 0.95, pz = -0.9 + pot * 0.75;
+      box(px, 1.26, pz, 0.38, 0.3, 0.38, new T.MeshStandardMaterial({ color: [0xb5673c, 0xd98b5a, 0x8e4f2f, 0xe0a070][pot], roughness: 0.85 }));
+      cylB(px, 1.48, pz, 0.1, 0.13, 0.1, darkMat, 10);
+    }
+    var kiln = new T.Group(); kiln.position.set(xR - 1.25, 0.11, zB + 1.6); g.add(kiln);
+    var kd = new T.Mesh(new T.CylinderGeometry(0.95, 1.0, 1.9, 16), new T.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.85 })); kd.position.y = 0.95; kiln.add(kd);
+    var ktop = new T.Mesh(new T.SphereGeometry(0.95, 16, 8, 0, TAU, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: 0x7a4a30, roughness: 0.85 })); ktop.position.y = 1.9; kiln.add(ktop);
+    var kdoor = new T.Mesh(new T.BoxGeometry(0.55, 0.75, 0.08), new T.MeshBasicMaterial({ color: 0xff9a3d })); kdoor.position.set(0, 0.8, 0.98); kiln.add(kdoor);
+    addBlock(xR - 1.25, zB + 1.6, 0.95, 0.95);
+    /* 陶罐架 */
+    box(xL + 2.2, 1.2, zB + 0.35, 1.8, 2.0, 0.4, woodMat);
+    for (var sh = 0; sh < 3; sh++) {
+      box(xL + 2.2, 0.6 + sh * 0.58, zB + 0.52, 1.7, 0.05, 0.1, darkMat);
+      for (var j = 0; j < 4; j++) sphere(xL + 1.5 + j * 0.45, 0.78 + sh * 0.58, zB + 0.6, 0.17, new T.MeshStandardMaterial({ color: 0xc77a4e, roughness: 0.8 }), 1, 1.25, 1);
+    }
+    addBlock(xL + 2.2, zB + 0.35, 0.95, 0.3);
+    /* 拉坯机 + 小凳 */
+    cylB(-0.4, 0.5, 1.0, 0.45, 0.5, 0.78, steelMat, 16, 0.5);
+    cylB(-0.4, 0.92, 1.0, 0.35, 0.35, 0.08, new T.MeshStandardMaterial({ color: 0x9c6a45, roughness: 0.9 }), 16);
+    chair(-1.5, 1.0, Math.PI / 2, darkMat);
+    boxB(rw / 2 - 0.55, 0.6, 2.2, 0.8, 0.9, 1.1, creamMat, 0.45, 0.6);
+    var potSign = textSign('赤陶工坊', 'TERRACOTTA WORKSHOP · HANDMADE', 3.2, 0.85, '#1c100c', '#ffe0c8', '#ff7a4a');
+    potSign.position.set(0.2, 2.5, zB + 0.12); g.add(potSign);
+  } else if (theme === 6) {
+    /* 海汐银行：柜台、金库门、ATM、等候区 */
+    boxB(xR - 1.05, 0.6, -0.6, 0.85, 1.0, 4.4, woodMat, 0.45, 2.2);
+    box(xR - 1.05, 1.13, -0.6, 0.95, 0.06, 4.5, steelMat);
+    for (var bi = 0; bi < 3; bi++) {
+      var bz = -1.7 + bi * 1.1;
+      box(xR - 1.05, 1.8, bz, 0.04, 1.25, 0.04, steelMat);
+      box(xR - 1.45, 1.55, bz, 0.5, 0.36, 0.04, new T.MeshBasicMaterial({ color: 0x62dfff }));
+      box(xR - 0.66, 1.0, bz + 0.2, 0.26, 0.18, 0.18, darkMat);
+    }
+    var vault = new T.Group(); vault.position.set(xL + 1.9, 0.11, zB + 0.28); g.add(vault);
+    var vd = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 0.22, 24), steelMat); vd.rotation.x = Math.PI / 2; vd.position.y = 1.3; vault.add(vd);
+    var vlock = new T.Mesh(new T.TorusGeometry(0.3, 0.07, 8, 20), trimMat); vlock.position.set(0, 1.3, 0.15); vault.add(vlock);
+    var vbar = new T.Mesh(new T.BoxGeometry(0.9, 0.08, 0.08), trimMat); vbar.position.set(0, 1.3, 0.17); vault.add(vbar);
+    var vlight = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.04), new T.MeshBasicMaterial({ color: 0x39ffd0 })); vlight.position.set(0, 2.55, 0.1); vault.add(vlight);
+    box(0, 0.6, 1.4, 2.2, 0.9, 0.7, new T.MeshStandardMaterial({ color: 0x223a44, roughness: 0.85 }));
+    box(0, 1.08, 1.4, 2.3, 0.06, 0.8, woodMat);
+    boxB(xL + 0.48, 1.05, 1.4, 0.85, 1.4, 1.4, darkMat, 0.46, 0.72);
+    box(xL + 0.94, 1.35, 1.4, 0.04, 0.5, 0.7, new T.MeshBasicMaterial({ color: 0x71f3ff }));
+    var bankSign = textSign('海汐银行', 'TIDAL BANK · EST. 1972', 3.2, 0.85, '#041818', '#dffff6', '#39ffd0');
+    bankSign.position.set(0.2, 2.5, zB + 0.12); g.add(bankSign);
+    posterAt('存款保险', '海汐银行 · 值得信赖', 1.4, 0.7, '#04201c', '#bfffe8', xR - 0.12, 2.0, 1.6, -Math.PI / 2);
+  } else if (theme === 7) {
+    /* 百货：化妆品橱窗、货架、模特、扶梯 */
+    boxB(xL + 0.85, 0.75, 0.0, 0.9, 1.1, 1.8, woodMat, 0.46, 0.9);
+    box(xL + 0.85, 1.5, 0.0, 0.94, 0.06, 1.9, glassMat);
+    for (var ct = 0; ct < 6; ct++) cylB(xL + 0.85 + (ct % 2 ? 0.2 : -0.2), 1.3, -0.7 + ct * 0.28, 0.05, 0.05, 0.22, new T.MeshStandardMaterial({ color: [0xff5fb2, 0xffe14a, 0x7fe8ff, 0xb06bff][ct % 4], roughness: 0.3 }), 8);
+    boxB(xR - 0.85, 0.7, 0.2, 0.9, 1.0, 2.0, woodMat, 0.46, 1.0);
+    box(xR - 0.85, 1.44, 0.2, 0.94, 0.06, 2.1, glassMat);
+    for (var cc = 0; cc < 6; cc++) cylB(xR - 0.85 + (cc % 2 ? 0.2 : -0.2), 1.26, -0.55 + cc * 0.28, 0.06, 0.06, 0.24, new T.MeshStandardMaterial({ color: [0x7fe8ff, 0xffd23f, 0xff7a9a, 0x8a6bff][cc % 4], roughness: 0.3 }), 8);
+    /* 货架墙 */
+    box(xL + 2.2, 1.25, zB + 0.35, 1.9, 2.3, 0.45, steelMat);
+    for (var sl = 0; sl < 4; sl++) {
+      box(xL + 2.2, 0.55 + sl * 0.5, zB + 0.58, 1.8, 0.05, 0.12, woodMat);
+      for (var pr = 0; pr < 5; pr++) box(xL + 1.45 + pr * 0.36, 0.73 + sl * 0.5, zB + 0.62, 0.24, 0.24, 0.2, new T.MeshStandardMaterial({ color: [0xff5fb2, 0xffd23f, 0x7fe8ff, 0x9dff7a, 0xb06bff][(pr + sl) % 5], roughness: 0.7 }));
+    }
+    addBlock(xL + 2.2, zB + 0.35, 0.98, 0.34);
+    mannequin(rw * 0.12, 1.4, 0.3); mannequin(rw * 0.26, 1.9, -0.2, 0xd9d2c4); mannequin(rw * 0.02, 2.2, 0.6, 0xf0e6d2);
+    /* 扶梯 */
+    for (var s2 = 0; s2 < 6; s2++) box(0.9, 0.11 + s2 * 0.23, zB + 2.8 + s2 * 0.36, 1.05, 0.2, 0.36, steelMat);
+    addBlock(0.9, zB + 3.7, 0.55, 1.2);
+    var storeSign = textSign('斯洛亚特百货', 'SLOYAT DEPARTMENT STORE · 4F', 3.4, 0.86, '#1b0f20', '#ffe0f0', '#ff5fb2');
+    storeSign.position.set(0.2, 2.52, zB + 0.1); g.add(storeSign);
+    posterAt('NEW ARRIVAL', '2049 春夏新品', 1.2, 1.5, '#2a0c22', '#ffd23f', xR - 0.13, 2.0, -1.2, -Math.PI / 2);
+  } else if (theme === 8) {
+    /* 苔原泽商务楼：开放式工位、会议桌、白板 */
+    for (var od = 0; od < 2; od++) {
+      var ox2 = xR - 1.75, oz2 = -1.4 + od * 1.8;
+      boxB(ox2, 0.11 + 0.72, oz2, 1.5, 0.08, 0.7, woodMat, 0.76, 0.36);
+      box(ox2, 0.11 + 0.36, oz2, 0.1, 0.72, 0.58, trimMat);
+      box(ox2, 1.2, oz2 - 0.1, 0.46, 0.28, 0.04, new T.MeshBasicMaterial({ color: 0x62dfff }));
+      box(ox2, 1.02, oz2 - 0.1, 0.06, 0.1, 0.05, darkMat);
+      chair(ox2, oz2 + 0.75, Math.PI, darkMat);
+      box(ox2 - 0.35, 0.86, oz2 + 0.2, 0.3, 0.03, 0.18, darkMat);
+    }
+    boxB(xL + 2.0, 0.11 + 0.74, 0.6, 2.4, 0.08, 1.1, woodMat, 1.2, 0.55);
+    chair(xL + 1.2, 0.6, Math.PI / 2, darkMat); chair(xL + 2.0, 0.6, Math.PI / 2, darkMat); chair(xL + 2.8, 0.6, Math.PI / 2, darkMat);
+    chair(xL + 1.2, 1.5, -Math.PI / 2, darkMat); chair(xL + 2.0, 1.5, -Math.PI / 2, darkMat); chair(xL + 2.8, 1.5, -Math.PI / 2, darkMat);
+    box(0.3, 1.95, zB + 0.12, 2.6, 1.2, 0.06, creamMat);
+    var wb = poster('Q4 计划 · TUNDRA', '会议白板', 2.2, 1.0, '#f4f7f2', '#1a2a22'); wb.position.set(0.3, 1.95, zB + 0.15); wb.material.color.setHex(0xffffff); g.add(wb);
+    box(-rw / 2 + 1.4, 1.1, zB + 0.4, 1.1, 1.9, 0.45, steelMat);
+    box(-rw / 2 + 1.4, 1.2, zB + 0.64, 0.9, 0.7, 0.02, darkMat);
+    boxB(rw / 2 - 1.8, 1.0, 2.4, 1.8, 0.9, 0.7, trimMat, 0.9, 0.35);
+    box(rw / 2 - 1.8, 1.46, 2.4, 1.9, 0.06, 0.8, woodMat);
+    var cwSign = textSign('苔原泽商务楼', 'TUNDRA CO-WORKING · 共享办公', 3.3, 0.86, '#0b1a10', '#e0ffe4', '#9dff7a');
+    cwSign.position.set(0.3, 2.52, zB + 0.12); g.add(cwSign);
+  } else if (theme === 9) {
+    /* 夜汐影城：售票亭、爆米花、海报墙、街机 */
+    boxB(xL + 1.05, 1.1, 1.5, 1.4, 2.2, 1.0, darkMat, 0.72, 0.52);
+    box(xL + 1.05, 1.45, 2.01, 1.0, 0.8, 0.03, glassMat);
+    box(xL + 1.05, 1.45, 2.06, 0.5, 0.38, 0.04, new T.MeshBasicMaterial({ color: 0xffe14a }));
+    boxB(xR - 1.4, 0.72, 1.5, 2.2, 1.2, 0.95, darkMat, 1.1, 0.5);
+    box(xR - 1.4, 1.35, 1.5, 2.3, 0.06, 1.05, steelMat);
+    box(xR - 1.8, 1.55, 1.5, 0.42, 0.42, 0.42, new T.MeshStandardMaterial({ color: 0xc9305f, roughness: 0.4, metalness: 0.3 }));
+    box(xR - 1.35, 1.55, 1.5, 0.3, 0.45, 0.3, glassMat);
+    for (var pc = 0; pc < 3; pc++) box(xR - 0.9, 1.36, 1.15 + pc * 0.3, 0.26, 0.28, 0.22, new T.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.6 }));
+    for (var arc = 0; arc < 2; arc++) {
+      var ax = xR - 0.85, az = -1.0 - arc * 0.9;
+      boxB(ax, 0.95, az, 0.7, 1.9, 0.75, darkMat, 0.36, 0.38);
+      box(ax - 0.36, 1.25, az, 0.04, 0.55, 0.5, new T.MeshBasicMaterial({ color: [0xb06bff, 0x39ff88][arc] }));
+      box(ax - 0.36, 0.75, az, 0.02, 0.25, 0.4, new T.MeshBasicMaterial({ color: 0xff2d95 }));
+    }
+    var posterTitles = [['星海跃迁', 'STAR LEAP · IMAX'], ['暗夜行者', 'NIGHT WALKER'], ['霓虹雨', 'NEON RAIN']];
+    for (var pp = 0; pp < 3; pp++) {
+      var ps = poster(posterTitles[pp][0], posterTitles[pp][1], 1.35, 1.75, ['#101a3a', '#1e0c1a', '#0c1a24'][pp], ['#9fe8ff', '#ffcf8a', '#ff7ac0'][pp]);
+      ps.position.set(0.2 - 1.1 + pp * 1.35, 1.95, zB + 0.12); g.add(ps);
+    }
+    var yxSign = textSign('夜汐影城', 'NIGHT TIDE CINEMA · IMAX · 4DX', 3.3, 0.86, '#140a1c', '#f0e2ff', '#b06bff');
+    yxSign.position.set(0.2, 2.78, zB + 0.12); g.add(yxSign);
+    box(0, 0.13, 0.6, 1.4, 0.02, 4.2, new T.MeshBasicMaterial({ color: 0x6b1a2a }));
+    box(xL + 0.25, 2.1, -0.5, 0.04, 1.1, 1.8, new T.MeshBasicMaterial({ color: 0x2a1636 }));
+    posterAt('正在热映', '夜汐影城 · TICKETS', 0.9, 0.8, '#2a1636', '#ffe9a8', xL + 0.3, 2.1, -0.5, Math.PI / 2);
+  } else if (theme === 10) {
+    /* 时报：印刷机、编辑桌、报纸架、公告板 */
+    var press = new T.Group(); press.position.set(xR - 1.55, 0.11, zB + 1.4); g.add(press);
+    var pbody = new T.Mesh(new T.BoxGeometry(2.0, 1.5, 1.3), darkMat); pbody.position.y = 0.75; press.add(pbody);
+    for (var roll = 0; roll < 3; roll++) {
+      var rl = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 1.3, 16), steelMat); rl.rotation.z = Math.PI / 2; rl.position.set(-0.65 + roll * 0.65, 1.75, 0); press.add(rl);
+    }
+    var paperWeb = new T.Mesh(new T.PlaneGeometry(1.7, 0.9), new T.MeshBasicMaterial({ color: 0xf2efe2, side: T.DoubleSide })); paperWeb.position.set(0, 1.25, 0.68); press.add(paperWeb);
+    box(0.1, 0.35, 0.75, 0.9, 0.45, 0.04, new T.MeshBasicMaterial({ color: 0x8fb4ff }));
+    addBlock(xR - 1.55, zB + 1.4, 1.05, 0.75);
+    for (var nd = 0; nd < 2; nd++) {
+      var dz = -0.2 + nd * 1.6;
+      boxB(xL + 1.3, 0.11 + 0.72, dz, 1.7, 0.08, 0.75, woodMat, 0.86, 0.4);
+      box(xL + 1.3, 0.11 + 0.36, dz, 0.1, 0.72, 0.62, trimMat);
+      box(xL + 1.5, 1.2, dz, 0.5, 0.3, 0.04, new T.MeshBasicMaterial({ color: 0x62dfff }));
+      chair(xL + 1.3, dz + 0.8, Math.PI, darkMat);
+      for (var pp2 = 0; pp2 < 3; pp2++) box(xL + 1.75 + pp2 * 0.14, 0.9, dz - 0.15, 0.12, 0.03, 0.3, creamMat);
+    }
+    box(-0.2, 2.0, zB + 0.12, 2.8, 1.35, 0.06, creamMat);
+    var newsBoard = poster('今日头条  SLOYAT TIMES', '一湾双城 · 2049', 2.6, 1.2, '#efeade', '#1a1a1a'); newsBoard.position.set(-0.2, 2.0, zB + 0.16); g.add(newsBoard);
+    boxB(rw / 2 - 0.65, 0.9, 1.8, 0.55, 1.7, 1.5, steelMat, 0.3, 0.78);
+    var paperRack = box(rw / 2 - 0.95, 1.2, 1.8, 0.04, 1.2, 0.04, darkMat);
+    for (var rk = 0; rk < 4; rk++) box(rw / 2 - 0.92, 0.75 + rk * 0.28, 1.8 - 0.6 + rk * 0.42, 0.24, 0.05, 0.32, creamMat);
+    var tsSign = textSign('斯洛亚特时报', 'SLOYAT TIMES · NEWSROOM', 3.3, 0.86, '#0f1218', '#eef2ff', '#8fb4ff');
+    tsSign.position.set(0.2, 2.52, zB + 0.12); g.add(tsSign);
+    box(0.5, 2.6, zB + 3.0, 2.2, 0.06, 0.06, accentMat);
+    box(0.5, 2.2, zB + 3.0, 0.06, 0.8, 0.06, trimMat);
+    posterAt('号外', 'EXTRA · EXTRA', 0.9, 0.9, '#f2ede0', '#b02a2a', 0.5, 2.2, zB + 3.05, Math.PI);
+  } else if (theme === 11) {
+    /* 黑锚港务：货运箱、救生圈、港口地图屏、锚 */
+    function crate(x, z, s, color, y) {
+      boxB(x, (y || 0) * 1 + 0.11 + s / 2, z, s, s, s, new T.MeshStandardMaterial({ color: color || 0x7a5a36, roughness: 0.85 }), s / 2, s / 2);
+      box(x, 0.11 + (y || 0) + s * 0.75, z, s * 1.02, 0.05, s * 1.02, darkMat);
+      box(x, 0.11 + (y || 0) + s * 0.25, z, s * 1.02, 0.05, s * 1.02, darkMat);
+    }
+    crate(xL + 1.0, 0.2, 1.1, 0x8a5a36); crate(xL + 1.0, -1.1, 1.0, 0x3f5670); crate(xL + 1.0, 0.2, 0.85, 0xc98a3e, 1.1);
+    crate(xR - 1.0, 1.6, 1.15, 0x3a6a8a); crate(xR - 1.9, 2.4, 0.8, 0x8a5a36);
+    boxB(0.4, 0.6, zB + 1.6, 2.6, 1.0, 0.8, trimMat, 1.32, 0.42);
+    box(0.4, 1.14, zB + 1.6, 2.7, 0.06, 0.9, woodMat);
+    box(0.4, 1.55, zB + 1.35, 1.0, 0.5, 0.06, new T.MeshBasicMaterial({ color: 0x62dfff }));
+    sphere(1.3, 1.25, zB + 1.55, 0.16, new T.MeshStandardMaterial({ color: 0xff9a3d, roughness: 0.4, metalness: 0.5 }));
+    function donutSign(txt, w, h, x, y, z, ry) {
+      var ring2 = new T.Mesh(new T.TorusGeometry(0.3, 0.09, 8, 20), new T.MeshStandardMaterial({ color: 0xff5a3d, roughness: 0.6 }));
+      ring2.position.set(x, y, z); ring2.rotation.y = ry || 0; g.add(ring2);
+      var stripe = new T.Mesh(new T.TorusGeometry(0.3, 0.025, 6, 20), new T.MeshBasicMaterial({ color: 0xfff1d6 })); stripe.position.copy(ring2.position); stripe.rotation.copy(ring2.rotation); g.add(stripe);
+    }
+    donutSign('', 0, 0, xL + 0.16, 1.8, -1.6, Math.PI / 2); donutSign('', 0, 0, xL + 0.16, 1.8, 2.0, Math.PI / 2);
+    donutSign('', 0, 0, 0.4, 1.7, zB + 2.7, 0);
+    /* 船锚装饰 */
+    var anchor = new T.Group(); anchor.position.set(xR - 0.35, 1.7, -1.0); g.add(anchor);
+    var ash = new T.Mesh(new T.BoxGeometry(0.08, 1.2, 0.08), steelMat); ash.position.y = 0.1; anchor.add(ash);
+    var aarc = new T.Mesh(new T.TorusGeometry(0.36, 0.06, 8, 16, Math.PI), steelMat); aarc.position.y = -0.45; aarc.rotation.z = Math.PI; anchor.add(aarc);
+    var abar = new T.Mesh(new T.BoxGeometry(0.8, 0.07, 0.07), steelMat); abar.position.y = 0.55; anchor.add(abar);
+    var harborSign = textSign('黑锚港务', 'BLACK ANCHOR HARBOR AUTHORITY', 3.4, 0.86, '#0f1620', '#ffe4c8', '#ff9a3d');
+    harborSign.position.set(0.4, 2.5, zB + 0.12); g.add(harborSign);
+    posterAt('港区调度图', 'BERTH 1–12 · LIVE', 1.8, 0.9, '#0a1820', '#ffc27a', -rw / 2 + 0.25, 1.9, 0.9, Math.PI / 2);
+  } else if (theme === 12) {
+    /* 设计所：绘图台、3D 打印机、水晶展台、蓝图墙 */
+    for (var dt2 = 0; dt2 < 2; dt2++) {
+      var dtx = xL + 1.15, dtz = -1.0 + dt2 * 1.9;
+      boxB(dtx, 0.11 + 0.45, dtz, 0.95, 0.9, 1.5, woodMat, 0.48, 0.75);
+      var board = box(dtx, 1.06, dtz, 0.9, 0.05, 1.4, creamMat); board.rotation.z = -0.28;
+      cylB(dtx + 0.2, 1.45, dtz - 0.3, 0.05, 0.05, 0.3, new T.MeshBasicMaterial({ color: 0x5fe8ff }), 8);
+      cylB(dtx + 0.2, 1.62, dtz - 0.3, 0.16, 0.12, 0.1, darkMat, 10);
+      chair(dtx + 0.95, dtz, -Math.PI / 2, darkMat);
+    }
+    /* 3D 打印机 */
+    var pr = new T.Group(); pr.position.set(xR - 1.35, 0.11, 1.0); g.add(pr);
+    var fr = [[-0.45, 0, -0.45], [0.45, 0, -0.45], [-0.45, 0, 0.45], [0.45, 0, 0.45]];
+    for (var i = 0; i < fr.length; i++) { var bfr = new T.Mesh(new T.BoxGeometry(0.06, 1.45, 0.06), steelMat); bfr.position.set(fr[i][0], 0.72, fr[i][2]); pr.add(bfr); }
+    var top = new T.Mesh(new T.BoxGeometry(1.0, 0.07, 1.0), steelMat); top.position.y = 1.46; pr.add(top);
+    var bed = new T.Mesh(new T.BoxGeometry(0.8, 0.05, 0.8), darkMat); bed.position.y = 0.18; pr.add(bed);
+    var nozzle = new T.Mesh(new T.CylinderGeometry(0.09, 0.05, 0.2, 8), trimMat); nozzle.position.set(0.1, 1.15, 0.1); pr.add(nozzle);
+    var part = new T.Mesh(new T.IcosahedronGeometry(0.24, 0), new T.MeshStandardMaterial({ color: 0x5fe8ff, emissive: 0x1a6a7a, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.3 })); part.position.y = 0.45; pr.add(part);
+    addBlock(xR - 1.35, 1.0, 0.55, 0.55);
+    /* 水晶展台 */
+    for (var pl = 0; pl < 2; pl++) {
+      var px2 = xR - 0.9 - pl * 1.1, pz2 = zB + 1.2;
+      boxB(px2, 0.55, pz2, 0.6, 1.0, 0.6, trimMat, 0.3, 0.3);
+      box(px2, 1.06, pz2, 0.66, 0.06, 0.66, steelMat);
+      var crystal = new T.Mesh(new T.OctahedronGeometry(0.28, 0), new T.MeshStandardMaterial({ color: [0x5fe8ff, 0xb06bff][pl], emissive: [0x1a7a8a, 0x55288a][pl], emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.4 }));
+      crystal.position.set(px2, 1.42, pz2); crystal.rotation.y = 0.5 + pl; g.add(crystal);
+      var cl = new T.Mesh(new T.BoxGeometry(0.6, 0.03, 0.6), new T.MeshBasicMaterial({ color: 0x5fe8ff })); cl.position.set(px2, 1.1, pz2); g.add(cl);
+    }
+    box(-0.2, 2.0, zB + 0.12, 3.0, 1.3, 0.05, darkMat);
+    var bpm = poster('SLOYAT DESIGN · 2049', '海晶设计所 · 概念蓝图', 2.8, 1.2, '#07141c', '#a8f2ff'); bpm.position.set(-0.2, 2.0, zB + 0.16); g.add(bpm);
+    var dsSign = textSign('海晶设计所', 'AQUAMARINE DESIGN STUDIO', 3.3, 0.86, '#061822', '#dffcff', '#5fe8ff');
+    dsSign.position.set(0.2, 2.8, zB + 0.12); g.add(dsSign);
+    boxB(rw / 2 - 1.9, 0.9, 2.5, 1.3, 0.9, 0.6, trimMat, 0.66, 0.32);
+    box(rw / 2 - 1.9, 1.38, 2.5, 1.4, 0.05, 0.7, woodMat);
+  } else if (theme === 13) {
+    /* 潮声律所：书架、会议桌、皮椅、天平 */
+    function bookshelf(x, z, ry, w) {
+      var c = new T.Group(); c.position.set(x, 0.11, z); c.rotation.y = ry || 0; g.add(c);
+      w = w || 1.9;
+      var sh = new T.Mesh(new T.BoxGeometry(w, 2.3, 0.5), new T.MeshStandardMaterial({ color: 0x3b2418, roughness: 0.6 })); sh.position.y = 1.15; c.add(sh);
+      for (var lv = 0; lv < 4; lv++) {
+        var shelf = new T.Mesh(new T.BoxGeometry(w - 0.12, 0.05, 0.56), darkMat); shelf.position.set(0, 0.32 + lv * 0.5, 0.02); c.add(shelf);
+        for (var bk = 0; bk < 9; bk++) {
+          var bkk = new T.Mesh(new T.BoxGeometry(0.12, 0.36, 0.34), new T.MeshStandardMaterial({ color: [0x8a2f2f, 0x2f4a6e, 0x6b5a2f, 0x3a3a3a, 0x2f6e5a][(bk + lv) % 5], roughness: 0.8 }));
+          bkk.position.set(-w / 2 + 0.2 + bk * 0.17, 0.55 + lv * 0.5, 0.02); c.add(bkk);
+        }
+      }
+    }
+    bookshelf(xL + 0.4, -1.6, Math.PI / 2, 2.2); bookshelf(xR - 0.4, -1.6, -Math.PI / 2, 2.2);
+    addBlock(xL + 0.4, -1.6, 0.28, 1.1); addBlock(xR - 0.4, -1.6, 0.28, 1.1);
+    /* 会议桌 */
+    boxB(0, 0.11 + 0.72, 0.3, 2.7, 0.09, 1.2, new T.MeshStandardMaterial({ color: 0x4a2a1b, roughness: 0.45, metalness: 0.15 }), 1.37, 0.62);
+    box(0, 0.11 + 0.36, -0.25, 0.12, 0.72, 0.12, darkMat);
+    box(0, 0.11 + 0.36, 0.85, 0.12, 0.72, 0.12, darkMat);
+    chair(-0.85, -0.35, 0, darkMat); chair(0, -0.35, 0, darkMat); chair(0.85, -0.35, 0, darkMat);
+    chair(-0.85, 1.0, Math.PI, darkMat); chair(0, 1.0, Math.PI, darkMat); chair(0.85, 1.0, Math.PI, darkMat);
+    boxB(0.6, 0.11 + 0.58, zB + 1.4, 3.0, 1.06, 0.6, woodMat, 1.55, 0.46);
+    box(0.6, 0.11 + 1.22, zB + 1.4, 3.2, 0.07, 0.8, new T.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.35, metalness: 0.3 }));
+    box(0.6, 0.11 + 0.8, zB + 1.72, 2.4, 0.06, 0.03, accentMat);
+    /* 天平 */
+    var scale = new T.Group(); scale.position.set(-0.4, 1.28, zB + 1.45); g.add(scale);
+    var st2 = new T.Mesh(new T.CylinderGeometry(0.025, 0.03, 0.55, 8), new T.MeshStandardMaterial({ color: 0xe6c36a, roughness: 0.25, metalness: 0.9 })); st2.position.y = 0.28; scale.add(st2);
+    var beam = new T.Mesh(new T.BoxGeometry(0.55, 0.025, 0.025), st2.material); beam.position.y = 0.55; scale.add(beam);
+    for (var sd2 = -1; sd2 <= 1; sd2 += 2) {
+      var pan = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.015, 12), st2.material); pan.position.set(sd2 * 0.27, 0.36, 0); scale.add(pan);
+      var wire = new T.Mesh(new T.BoxGeometry(0.008, 0.2, 0.008), st2.material); wire.position.set(sd2 * 0.27, 0.46, 0); scale.add(wire);
+    }
+    box(0.6, 1.85, zB + 0.1, 3.0, 1.1, 0.05, darkMat);
+    var lawSign = textSign('潮声律所', 'TIDAL SOUND LAW · ATTORNEYS AT LAW', 2.9, 0.95, '#120d08', '#ffe9c4', '#ffb347');
+    lawSign.position.set(0.6, 1.95, zB + 0.15); g.add(lawSign);
+    posterAt('SLOYAT LEGAL', '潮声律所 · 法律服务', 1.2, 0.6, '#171009', '#ffd9a0', xL + 0.12, 1.9, 1.4, Math.PI / 2);
+  } else if (theme === 14) {
+    /* 星港公寓：信箱、快递柜、信箱公告栏、休闲区、自行车架 */
+    for (var m2 = 0; m2 < 5; m2++) for (var n2 = 0; n2 < 3; n2++) {
+      box(xL + 0.18, 0.5 + n2 * 0.36, -1.4 + m2 * 0.4, 0.16, 0.28, 0.34, steelMat);
+      box(xL + 0.27, 0.56 + n2 * 0.36, -1.4 + m2 * 0.4, 0.02, 0.035, 0.16, accentMat);
+    }
+    addBlock(xL + 0.35, -0.5, 0.3, 1.05);
+    boxB(xR - 0.42, 1.16, -0.3, 0.72, 2.1, 2.0, darkMat, 0.42, 1.05);
+    box(xR - 0.79, 1.42, -0.3, 0.04, 0.7, 1.2, new T.MeshBasicMaterial({ color: 0x71f3ff }));
+    for (var l2 = 0; l2 < 4; l2++) box(xR - 0.8, 0.75 + (l2 % 2) * 0.24, -0.9 + Math.floor(l2 / 2) * 1.2, 0.04, 0.06, 0.55, accentMat);
+    sofa(xL + 0.75, 1.4, 0, 2.0);
+    table(xL + 2.0, 1.4, 0.85, 1.0, woodMat, 0.5);
+    plant(rw * 0.22, 2.3, true);
+    for (var bk2 = 0; bk2 < 3; bk2++) {
+      var bx2 = xR - 1.5 - bk2 * 0.42;
+      var wl1 = new T.Mesh(new T.TorusGeometry(0.3, 0.04, 8, 16), darkMat); wl1.rotation.y = Math.PI / 2; wl1.position.set(bx2, 0.42, 0); g.add(wl1);
+    }
+    box(rw / 2 - 1.7, 0.85, 0, 0.06, 0.06, 1.2, steelMat);
+    addBlock(rw / 2 - 1.7, 0, 0.5, 0.3);
+    box(-0.2, 2.0, zB + 0.12, 2.8, 1.35, 0.05, creamMat);
+    posterAt('社区公告', '星港公寓 · 住户须知', 2.4, 1.1, '#0e1622', '#cfe3ff', -0.2, 2.0, zB + 0.16, 0);
+    var spSign = textSign('星港公寓', 'STARPORT RESIDENCES · 24H', 3.0, 0.82, '#0b1420', '#dce8ff', '#69a8ff');
+    spSign.position.set(0.2, 2.6, zB + 0.12); g.add(spSign);
+  } else {
+    /* 雾港咖啡楼：咖啡吧台、咖啡机、糕点柜、圆桌与菜单黑板 */
+    boxB(xR - 0.95, 0.11 + 0.56, -0.2, 1.0, 1.1, 3.4, woodMat, 0.52, 1.75);
+    box(xR - 0.95, 0.11 + 1.17, -0.2, 1.08, 0.07, 3.5, darkMat);
+    box(xR - 0.95, 0.11 + 0.72, 1.6, 0.9, 0.05, 0.03, accentMat);
+    /* 咖啡机 */
+    box(xR - 0.95, 1.62, 0.2, 0.5, 0.55, 0.7, steelMat);
+    box(xR - 0.95, 1.42, 1.08, 0.44, 0.1, 0.46, darkMat);
+    cylB(xR - 0.68, 1.8, 0.2, 0.05, 0.05, 0.34, steelMat, 10);
+    box(xR - 1.2, 1.85, 0.2, 0.06, 0.22, 0.5, darkMat);
+    for (var cu = 0; cu < 4; cu++) cylB(xR - 1.2, 1.25, -1.2 + cu * 0.28, 0.075, 0.06, 0.14, creamMat, 10);
+    /* 糕点柜 */
+    box(xR - 0.95, 1.5, -1.15, 0.42, 0.5, 1.1, glassMat);
+    box(xR - 0.95, 1.22, -1.15, 0.5, 0.1, 1.2, steelMat);
+    for (var pa = 0; pa < 3; pa++) sphere(xR - 0.95, 1.42, -1.55 + pa * 0.4, 0.14, new T.MeshStandardMaterial({ color: [0xd9a05b, 0xff9fb5, 0x8a5a3a][pa], roughness: 0.7 }), 1.4, 0.7, 1);
+    /* 圆桌 */
+    function cafeTable(tx, tz) {
+      cylB(tx, 0.11 + 0.72, tz, 0.42, 0.42, 0.07, woodMat, 16, 0.42);
+      cylB(tx, 0.11 + 0.36, tz, 0.05, 0.07, 0.7, trimMat, 8);
+      chair(tx - 0.9, tz, Math.PI / 2, darkMat); chair(tx + 0.9, tz, -Math.PI / 2, darkMat);
+      cylB(tx, 0.96, tz, 0.075, 0.06, 0.14, creamMat, 10);
+    }
+    cafeTable(xL + 1.65, -1.3); cafeTable(xL + 1.65, 0.5); cafeTable(xL + 1.65, 2.2);
+    var menu = poster('雾港咖啡', 'MIST HARBOR COFFEE · 手冲 · 拿铁 · 可颂', 2.4, 1.0, '#101a12', '#f2e9c9'); menu.position.set(xR - 3.4, 2.3, zB + 0.1); g.add(menu);
+    var cafeSign = textSign('雾港咖啡楼', 'MIST HARBOR COFFEE', 3.2, 0.85, '#150f09', '#ffe6c8', '#ffb26a');
+    cafeSign.position.set(0.2, 2.52, zB + 0.12); g.add(cafeSign);
+    for (var pl2 = 0; pl2 < 3; pl2++) {
+      var lamp2 = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), new T.MeshBasicMaterial({ color: 0xffe3b0 })); lamp2.position.set(xR - 1.05, 2.35, -1.2 + pl2 * 1.0); g.add(lamp2);
+      box(xR - 1.05, 2.65, -1.2 + pl2 * 1.0, 0.02, 0.6, 0.02, trimMat);
+    }
+    boxB(0.9, 1.0, 2.6, 0.9, 1.0, 0.8, new T.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.8 }), 0.46, 0.4);
+  }
+
+  var room = { group: g, ox: ox, oz: oz, rw: rw, rd: rd, rh: rh, blocks: blocks, name: b.name, theme: theme, lightColor: info.light };
+  rooms[b.idx] = room;
+  return room;
+}
+
+
   function normalizeRoom(room, x, z, r) {
     var lx = Math.max(-room.rw / 2 + 0.5, Math.min(room.rw / 2 - 0.5, x - room.ox));
     var lz = Math.max(-room.rd / 2 + 0.5, Math.min(room.rd / 2 - 0.5, z - room.oz));
@@ -5134,6 +5808,7 @@ var INTERIORS = (function () {
     active = b; savedView = (typeof viewMode !== 'undefined') ? viewMode : 2;
     if (typeof viewMode !== 'undefined') viewMode = 2;
     room.group.visible = true;
+    if (room.lightColor !== undefined) roomLight.color.setHex(room.lightColor);
     roomLight.position.set(room.ox, 2.7, room.oz); roomLight.visible = true;
     player.pos.set(room.ox, GROUND_Y, room.oz + room.rd / 2 - 1.5);
     player.vx = player.vz = player.vy = 0; player.onGround = true;
@@ -5244,6 +5919,8 @@ function updateCarVisual(c, dt, nowS) {
       if (w.front) w.pivot.rotation.y = (c.steer || 0) * 0.55;
     }
   }
+  var swRef = c.chassis && c.chassis.userData && c.chassis.userData.steerWheel;
+  if (swRef) swRef.rotation.z = -(c.steer || 0) * 2.2;
   var wrecked = c.mode === 'wreck';
   if (c.tailMat) c.tailMat.emissiveIntensity = c.braking ? 3.4 + Math.sin(nowS * 20) * 0.5 : (c.mode === 'player' ? 1.8 : 1.45);
   if (c.headMat) c.headMat.emissiveIntensity = wrecked ? 0 : 2.6;
@@ -5739,6 +6416,34 @@ function updateCamera(dt, menuMode) {
     camera.updateProjectionMatrix();
   }
 }
+function updateFpView(dt) {
+  var show = viewMode === 2 && !player.inCar && state === 'playing';
+  fpView.visible = show;
+  if (!show) { fpView.userData.muzzle.visible = false; return; }
+  var moving = !!(Math.abs(input.moveX) + Math.abs(input.moveY) > 0.05);
+  var t = player.animT || 0;
+  var bob = moving ? 1 : 0.25;
+  var targetX = 0.34 + Math.sin(t * 7) * 0.012 * bob;
+  var targetY = -0.3 - Math.abs(Math.cos(t * 7)) * 0.012 * bob;
+  var targetZ = -0.55;
+  var reloadT = currentWeapon().reload || 1;
+  if (player.reloading > 0) {
+    var rk = clamp(1 - player.reloading / reloadT, 0, 1);
+    var dip = Math.sin(rk * Math.PI);
+    targetY -= dip * 0.18; targetZ += dip * 0.12;
+  }
+  var k = 1 - Math.exp(-12 * dt);
+  fpView.position.x = lerp(fpView.position.x, targetX, k);
+  fpView.position.y = lerp(fpView.position.y, targetY, k);
+  fpView.position.z = lerp(fpView.position.z, targetZ, k);
+  fpRecoil = Math.max(0, fpRecoil - dt * 9);
+  fpView.rotation.x = -fpRecoil * 0.16;
+  fpView.rotation.z = player.reloading > 0 ? Math.sin((1 - player.reloading / reloadT) * Math.PI) * 0.45 : 0;
+  fpFlashT = Math.max(0, fpFlashT - dt);
+  var flash = fpFlashT > 0;
+  fpView.userData.muzzle.visible = flash;
+  fpView.userData.muzzleLight.intensity = flash ? 2.6 : 0;
+}
 function updateHud() {
   if (!ui.money) return;
   ui.money.textContent = '$' + Math.floor(player.money);
@@ -6022,7 +6727,7 @@ function resumeGame() {
 }
 function toggleMute() {
   audio.muted = !audio.muted;
-  if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.5;
+  if (audio.master) audio.master.gain.value = audio.muted ? 0 : settings.volume;
   ui['btn-mute'].textContent = audio.muted ? '🔇' : '🔊';
   ui['btn-mute'].classList.toggle('off', audio.muted);
 }
@@ -6056,7 +6761,7 @@ function updateSaveInfo() {
   var el = $('save-info'), cb = $('continue-btn');
   var d = readSave();
   if (!d) {
-    if (el) el.textContent = '还没有存档，点击「开 始」开启斯洛亚特之旅';
+    if (el) el.textContent = '还没有存档，点击「新游戏」开启斯洛亚特之旅';
     if (cb) cb.classList.add('disabled');
   } else {
     var ts = new Date(d.t);
@@ -6095,11 +6800,65 @@ function newGame() {
   location.reload();
 }
 function exitApp() { saveGame(); try { window.close(); } catch (e) {} setTimeout(function () { toast('浏览器不允许网页自行关闭，请直接关闭这个页面', 2800); }, 220); }
-$('start-btn').addEventListener('click', function () { if (hasSave()) loadGame(); else startGame(); });
-$('continue-btn') && $('continue-btn').addEventListener('click', function () { initAudio(); loadGame(); });
 $('new-game-btn') && $('new-game-btn').addEventListener('click', function () { initAudio(); newGame(); });
+$('continue-btn') && $('continue-btn').addEventListener('click', function () { initAudio(); loadGame(); });
 $('menu-exit-btn') && $('menu-exit-btn').addEventListener('click', exitApp);
 $('menu-quit') && $('menu-quit').addEventListener('click', exitApp);
+
+/* ---------------- v9 设置面板（主菜单与暂停菜单共用） ---------------- */
+function updateSettingsUI() {
+  var s1 = $('set-sensitivity'), s2 = $('set-tsens'), s3 = $('set-volume');
+  if (s1) s1.value = settings.sensitivity;
+  if (s2) s2.value = settings.touchSensitivity;
+  if (s3) s3.value = Math.round(settings.volume * 100);
+  var l1 = $('sens-val'), l2 = $('tsens-val'), l3 = $('vol-val');
+  if (l1) l1.textContent = settings.sensitivity.toFixed(2) + '×';
+  if (l2) l2.textContent = settings.touchSensitivity.toFixed(2) + '×';
+  if (l3) l3.textContent = Math.round(settings.volume * 100) + '%';
+  var aq = $('set-auto-quality');
+  if (aq) aq.classList.toggle('active', !!autoQuality);
+}
+function applyVolumeSetting() {
+  initAudio();
+  if (audio.master) audio.master.gain.value = audio.muted ? 0 : settings.volume;
+}
+function openSettings() {
+  if (editMode) return;
+  if (state === 'playing') pauseGame();
+  if (state !== 'menu' && state !== 'paused') return;
+  $('menu') && $('menu').classList.remove('show');
+  $('pause') && $('pause').classList.remove('show');
+  $('settings') && $('settings').classList.add('show');
+  updateSettingsUI();
+}
+function closeSettings() {
+  $('settings') && $('settings').classList.remove('show');
+  if (state === 'menu') { $('menu') && $('menu').classList.add('show'); updateSaveInfo(); }
+  else if (state === 'paused') { $('pause') && $('pause').classList.add('show'); }
+}
+$('menu-settings-btn') && $('menu-settings-btn').addEventListener('click', function () { initAudio(); openSettings(); });
+$('pause-settings-btn') && $('pause-settings-btn').addEventListener('click', function () { initAudio(); openSettings(); });
+$('settings-close') && $('settings-close').addEventListener('click', closeSettings);
+$('set-sensitivity') && $('set-sensitivity').addEventListener('input', function (e) {
+  settings.sensitivity = clamp(parseFloat(e.target.value) || 1, 0.3, 2.5); saveSettings(); updateSettingsUI();
+});
+$('set-tsens') && $('set-tsens').addEventListener('input', function (e) {
+  settings.touchSensitivity = clamp(parseFloat(e.target.value) || 1, 0.3, 2.5); saveSettings(); updateSettingsUI();
+});
+$('set-volume') && $('set-volume').addEventListener('input', function (e) {
+  settings.volume = clamp((parseFloat(e.target.value) || 0) / 100, 0, 1); saveSettings(); applyVolumeSetting(); updateSettingsUI();
+});
+$('set-custom-btn') && $('set-custom-btn').addEventListener('click', function () {
+  closeSettings();
+  enterButtonEditor();
+});
+$('set-reset-layout') && $('set-reset-layout').addEventListener('click', function () { resetButtonLayout(); });
+$('set-auto-quality') && $('set-auto-quality').addEventListener('click', function () {
+  autoQuality = !autoQuality; lowFpsCount = 0;
+  if (autoQuality) toast('自动画质：开（帧率低时自动降档）', 1500); else toast('自动画质：关（固定当前画质）', 1500);
+  updateSettingsUI();
+});
+updateSettingsUI();
 updateSaveInfo();
 setInterval(function () { if (state === 'playing') saveGame(); }, 6000);
 window.addEventListener('pagehide', function () { if (state === 'playing' || state === 'paused') saveGame(); });
@@ -6174,7 +6933,7 @@ $('skip-btn').addEventListener('click', function () { if (state === 'paused') { 
 $('restart-btn').addEventListener('click', function () { location.reload(); });
 $('respawn-btn').addEventListener('click', function () { initAudio(); respawn(); });
 document.querySelectorAll('.qbtn').forEach(function (b) {
-  b.addEventListener('click', function () { quality = b.dataset.q; autoQuality = false; applyQuality(); });
+  b.addEventListener('click', function () { quality = b.dataset.q; autoQuality = false; applyQuality(); updateSettingsUI(); });
 });
 
 /* 指针锁定 */
@@ -6192,6 +6951,8 @@ window.addEventListener('keydown', function (e) {
   var k = e.key.toLowerCase();
   if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright' || k === ' ') e.preventDefault();
   if (e.repeat) { return; }
+  var settingsOpen = $('settings') && $('settings').classList.contains('show');
+  if (settingsOpen) { if (k === 'escape') closeSettings(); return; }
   if (editMode) { if (k === 'escape') exitButtonEditor(); return; }
   if (mapOpen) { if (k === 'escape' || k === 'g') closeMap(); return; }
   if (k === 'g' && (state === 'playing' || state === 'paused')) { toggleMap(); return; }
@@ -6242,8 +7003,8 @@ document.addEventListener('mouseup', function (e) {
 });
 document.addEventListener('mousemove', function (e) {
   if (document.pointerLockElement === canvas && state === 'playing') {
-    camYaw -= (e.movementX || 0) * 0.0022;
-    camPitch = clamp(camPitch + (e.movementY || 0) * 0.0022, -0.25, 0.85);
+    camYaw -= (e.movementX || 0) * 0.0022 * settings.sensitivity;
+    camPitch = clamp(camPitch + (e.movementY || 0) * 0.0022 * settings.sensitivity, -0.25, 0.85);
   }
 });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -6271,7 +7032,7 @@ window.addEventListener('pointermove', function (e) {
   if (e.pointerId !== input.lookId || state !== 'playing') return;
   var dx = e.clientX - input.lookX, dy = e.clientY - input.lookY;
   input.lookX = e.clientX; input.lookY = e.clientY;
-  var sens = input.aiming ? 0.0032 : 0.0052;
+  var sens = (input.aiming ? 0.0032 : 0.0052) * settings.touchSensitivity;
   camYaw -= dx * sens;
   camPitch = clamp(camPitch + dy * sens * 0.8, -0.5, 0.85);
 }, { passive: true });
@@ -6707,9 +7468,11 @@ function pinTargetsForEdit(targets) {
 function enterButtonEditor() {
   if (editMode || mapOpen) return;
   if (state === 'playing') pauseGame();
-  if (state !== 'paused') return;
+  if (state !== 'paused' && state !== 'menu') return;
   editMode = true; editScope = 'hud';
   $('pause').classList.remove('show');
+  if ($('menu')) $('menu').classList.remove('show');
+  if ($('settings')) $('settings').classList.remove('show');
   document.body.classList.remove('edit-map');
   document.body.classList.add('edit-layout');
   syncBody();
@@ -6738,6 +7501,10 @@ function exitButtonEditor() {
     var ov = $('map-overlay'); if (ov) ov.classList.add('show');
     drawBigMap();
     toast('地图按钮布局已保存', 1400);
+  } else if (state === 'menu') {
+    if ($('settings')) $('settings').classList.add('show');
+    updateSettingsUI();
+    toast('按钮布局已保存', 1400);
   } else {
     if (state === 'paused') $('pause').classList.add('show');
     toast('按钮布局已保存', 1400);
@@ -6874,6 +7641,7 @@ function update(dt) {
     sun.target.updateMatrixWorld();
   }
   updateCamera(dt, false);
+  updateFpView(dt);
   updateAmbient(dt, true);
   updateMission(dt);
   updateWanted(dt);
@@ -6980,6 +7748,7 @@ window.__NH = {
   get editMode() { return editMode; }, savedLayout: function () { return savedLayout; },
   heroes: HEROES, get heroIdx() { return heroIdx; }, switchHero: switchHero, applyHeroLook: applyHeroLook,
   TRANSIT: TRANSIT, TRAFFIC: TRAFFIC, MARKINGS: MARKINGS,
+  INTERIORS: INTERIORS, fpView: fpView,
   get gameMinutes() { return gameMinutes; }, setGameMinutes: function (v) { gameMinutes = v; },
   get trafficClock() { return trafficClock; }, updateHud: updateHud
 };

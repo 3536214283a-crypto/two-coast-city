@@ -1,4 +1,4 @@
-const CACHE = 'sloyat-v9';
+const CACHE = 'sloyat-v10';
 const ASSETS = ['./', './index.html', './style.css', './dist/three.min.js', './dist/game.js', './manifest.json', './icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
