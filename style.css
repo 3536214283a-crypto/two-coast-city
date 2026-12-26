@@ -670,3 +670,27 @@ body.pseudo-fs #menu { background: linear-gradient(90deg, rgba(2,6,16,.95) 0%, r
 @media (max-width: 560px) {
   .set-actions .btn { flex: 1 1 100%; }
 }
+
+/* ===== 地铁面板 ===== */
+.metro-card { max-width: min(560px, 92vw); }
+.metro-hint { margin: 6px 0 0; color: #9fd8ea; font-size: 0.95em; }
+.metro-stops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.metro-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 56px; }
+.metro-stop b { font-size: 1.05em; letter-spacing: 0.5px; }
+.metro-stop small { opacity: 0.68; font-size: 0.78em; }
+.metro-stop.current { border-color: var(--cy); box-shadow: 0 0 0 1px var(--cy) inset, 0 0 14px rgba(0,240,255,0.25); }
+@media (max-width: 520px) { .metro-stops { grid-template-columns: 1fr; } }
+
+/* ===== 商店 / 咖啡厅 ===== */
+.shop-card { max-width: min(560px, 92vw); }
+.shop-head { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 4px; padding: 8px 12px; background: rgba(8, 18, 34, 0.65); border: 1px solid var(--line); border-radius: 10px; font-size: 0.92em; }
+.shop-head b { color: var(--yl); font-size: 1.15em; }
+.shop-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
+.shop-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; background: rgba(8, 18, 34, 0.72); border: 1px solid var(--line); border-radius: 10px; color: #dff6ff; cursor: pointer; font: inherit; }
+.shop-item:hover:not(.poor) { border-color: var(--cy); box-shadow: 0 0 12px rgba(0, 240, 255, 0.2); }
+.shop-item.poor { opacity: 0.42; cursor: not-allowed; }
+.shop-ico { font-size: 1.35em; width: 1.7em; text-align: center; flex: 0 0 auto; }
+.shop-txt { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.shop-txt b { font-size: 1em; }
+.shop-txt small { opacity: 0.68; font-size: 0.78em; }
+.shop-price { color: var(--yl); font-weight: 700; flex: 0 0 auto; }
