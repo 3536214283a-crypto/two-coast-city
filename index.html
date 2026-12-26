@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05060f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>双岸市 · TWO-COAST CITY</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+    <div id="hurt-vignette"></div>
+
+    <div id="hud">
+      <div id="hud-tl">
+        <div id="money">$500</div>
+        <div id="stars"></div>
+        <div id="vitals">
+          <div class="bar-row"><span class="bar-ico hp">♥</span><div class="track"><div id="health-fill"></div></div><span id="health-num">100</span></div>
+          <div class="bar-row"><span class="bar-ico ar">◆</span><div class="track armor"><div id="armor-fill"></div></div><span id="armor-num">0</span></div>
+        </div>
+      </div>
+
+      <div id="hud-tr">
+        <canvas id="minimap" width="220" height="220"></canvas>
+        <div id="minimap-info"><span id="area">银鹭岛</span><span id="clock">22:00</span></div>
+        <div id="fps"></div>
+        <button id="mm-expand" title="展开全屏地图（可拖动）">⛶ 全屏地图</button>
+      </div>
+
+      <div id="hero-chip" title="按 X 或点右上 👥 切换主角"><span class="hero-ico">👥</span><b id="hero-name">伊莱·布恩</b><span id="hero-tag"></span></div>
+
+      <div id="mission-box">
+        <div id="mission-title"></div>
+        <div id="mission-obj"></div>
+        <div id="mission-prog"></div>
+        <div id="mission-reward"></div>
+      </div>
+
+      <div id="weapon-box">
+        <span id="weapon-icon">🔫</span>
+        <span id="weapon-name">手枪</span>
+        <span id="ammo-wrap"><span id="ammo">12</span><span id="ammo-reserve">/ ∞</span></span>
+      </div>
+
+      <div id="speedo">
+        <div><span id="speed-num">0</span><span id="speed-unit">KM/H</span></div>
+        <div id="car-name"></div>
+        <div class="track car"><div id="car-health-fill"></div></div>
+      </div>
+
+      <div id="car-target">
+        <div id="car-target-head"><span id="car-target-name">车辆</span><span id="car-target-num">100%</span></div>
+        <div class="track car-target-track"><div id="car-target-fill"></div></div>
+      </div>
+
+      <div id="crosshair"><i class="ch t"></i><i class="ch b"></i><i class="ch l"></i><i class="ch r"></i><i class="ch dot"></i></div>
+      <div id="hitmarker"></div>
+      <div id="prompt"></div>
+      <div id="toast"></div>
+      <div id="hints">
+        <span class="hint-kb">WASD 移动 · Shift 奔跑 · 空格 跳跃/手刹 · 左键 射击 · 右键 瞄准 · 1-6/滚轮 切枪 · R 换弹 · F/E 上下车 · X 切换主角 · M 静音 · B 电台 · V 视角 · T 全屏 · G 地图 · Esc 暂停</span>
+        <span class="hint-touch">步行：左摇杆移动 · 滑屏转视角 · 右下按键开火/瞄准/跳/换弹/上下车/切枪/视角 · 顶部 👥 或右上 👥 切换主角 · 驾车：左下方向键 · 点小地图展开全屏地图 · 暂停菜单可自定义全部按键</span>
+      </div>
+    </div>
+
+    <div id="top-actions">
+      <button id="btn-hero" title="切换主角 (X)">👥</button>
+      <button id="btn-fullscreen" title="全屏 / 退出全屏 (T)">⛶</button>
+      <button id="btn-mute" title="静音 / 取消静音">🔊</button>
+      <button id="btn-radio" title="电台音乐">📻</button>
+      <button id="btn-pause" title="暂停">⏸</button>
+    </div>
+
+    <button id="fs-exit" title="退出沉浸模式">⛗</button>
+
+    <div id="weapon-bar"></div>
+
+    <div id="touch-ui">
+      <div id="drive-pad">
+        <button class="dbtn" id="drv-fwd"><b>▲</b><i>前进</i></button>
+        <button class="dbtn" id="drv-left"><b>◀</b><i>左转</i></button>
+        <button class="dbtn" id="drv-back"><b>▼</b><i>后退</i></button>
+        <button class="dbtn" id="drv-right"><b>▶</b><i>右转</i></button>
+      </div>
+      <div id="joystick">
+        <div id="joystick-ring"></div>
+        <div id="joystick-knob"></div>
+        <span>移动 / 驾驶</span>
+      </div>
+      <div id="touch-buttons">
+        <button class="tbtn" id="btn-view">视角</button>
+        <button class="tbtn" id="btn-switch">换枪</button>
+        <button class="tbtn" id="btn-sprint">冲刺</button>
+        <button class="tbtn" id="btn-enter">上车</button>
+        <button class="tbtn" id="btn-reload">换弹</button>
+        <button class="tbtn" id="btn-aim">瞄准</button>
+        <button class="tbtn" id="btn-jump">跳跃</button>
+        <button class="tbtn fire" id="btn-fire">开火</button>
+      </div>
+    </div>
+
+    <div id="edit-bar">
+      <span>🎛 拖动任意按钮到喜欢的位置 · 松手自动保存</span>
+      <button id="edit-reset">重置默认</button>
+      <button id="edit-done">完成</button>
+    </div>
+
+    <div id="map-overlay">
+      <div id="map-top">
+        <div id="map-title">🗺 双岸市全图 <span id="map-area"></span></div>
+        <div id="map-tools">
+          <button id="map-edit" title="自定义地图按钮位置">🎛</button>
+          <button id="map-zoom-out" title="缩小">−</button>
+          <button id="map-zoom-in" title="放大">＋</button>
+          <button id="map-player" title="定位到玩家">◎ 回到玩家</button>
+          <button id="map-close" title="关闭地图">✕ 关闭</button>
+        </div>
+      </div>
+      <canvas id="bigmap"></canvas>
+      <div id="map-hint">按住拖动平移 · 双指捏合 / 滚轮缩放 · 点「回到玩家」定位</div>
+    </div>
+
+    <div id="menu" class="overlay show">
+      <div class="menu-inner">
+        <div class="logo-sub">TWO CITIES · ONE STRAIT · 2049</div>
+        <h1 class="logo">TWO<span>COAST</span></h1>
+        <div class="logo-cn">双 岸 市</div>
+        <p class="tagline">一湾镜潮海峡，两座霓虹都市，两个主角，一场横跨双岸的亡命之旅。</p>
+        <div class="feature-row">
+          <span>🌃 15×15 超大开放世界</span><span>👥 双主角自由切换</span><span>🌉 双岸跨海大桥</span><span>🚗 可驾驶跑车</span><span>🔫 六种武器</span><span>⭐ 通缉系统</span><span>🎯 6 个主线任务</span><span>🌊 镜潮海峡 · 动态水面</span><span>📱 手机触控</span><span>📟 平板横屏</span><span>🎛 按钮自定义</span><span>🗺 全屏地图</span><span>⛶ 全屏游玩</span>
+        </div>
+        <button id="start-btn" class="btn primary">开始游戏</button>
+        <button id="btn-fs-menu" class="btn">⛶ 全屏模式打开（推荐）</button>
+        <div class="quality-label">画质预设（手机默认「中」，电脑默认「极致」· 自动降档防卡顿）</div>
+        <div class="quality-row" id="quality-menu">
+          <button class="qbtn" data-q="ultra">极致</button>
+          <button class="qbtn" data-q="high">高</button>
+          <button class="qbtn" data-q="medium">中</button>
+          <button class="qbtn" data-q="low">流畅</button>
+        </div>
+        <div class="controls-grid">
+          <div class="kb"><b>W A S D / 鼠标</b> 移动 / 视角</div>
+          <div class="kb"><b>Shift / 空格</b> 奔跑 / 跳跃或手刹</div>
+          <div class="kb"><b>左键 / 右键</b> 射击 / 瞄准</div>
+          <div class="kb"><b>F / E</b> 上车 / 下车 / 抢车</div>
+          <div class="kb"><b>1-6 / 滚轮</b> 切换六种武器</div>
+          <div class="kb"><b>R / M / B / Esc</b> 换弹 / 静音 / 电台 / 暂停</div>
+          <div class="kb"><b>X / 右上 👥</b> 切换主角（伊莱 / 诺拉）</div>
+          <div class="tc"><b>左摇杆</b> 移动 / 驾驶</div>
+          <div class="tc"><b>右侧滑屏</b> 转动视角 / 瞄准</div>
+          <div class="tc"><b>右下按键</b> 开火、瞄准、跳跃/手刹</div>
+          <div class="tc"><b>换弹 / 上下车 / 换枪 / 冲刺</b> 一键触控</div>
+          <div class="tc"><b>顶部切枪栏</b> 点选 6 种武器</div>
+          <div class="tc"><b>视角键</b> 标准 → 远景 → 第一人称循环</div>
+          <div class="tc"><b>菜单「⛶ 全屏模式打开」/ 顶部 ⛶</b> 全屏游玩</div>
+          <div class="tc"><b>右上 👥 / 键盘 X</b> 切换双主角</div>
+          <div class="tc"><b>上车后</b> 左下前后左右方向键驾驶（摇杆隐藏）</div>
+          <div class="tc"><b>地图</b> 点右上角小地图 / ⛶ 全屏地图 展开，可拖动、捏合缩放</div>
+          <div class="tc"><b>自定义按钮</b> 暂停菜单 →「🎛 自定义按钮」，所有按钮随意拖</div>
+          <div class="kb"><b>G</b> 全屏地图（拖动平移 / 滚轮缩放）</div>
+        </div>
+        <div class="footnote">手机与平板横屏游玩，支持全屏与离线。电脑端点击画面后锁定鼠标视角。<br>版本 v6 · 2026-12-26 · 双岸市 15×15 大世界 · 双主角 · 跨海双桥 · 全屏模式 · 按钮自定义</div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay">
+      <div class="menu-inner small">
+        <div class="logo-sub">PAUSED</div>
+        <h2 class="pause-title">已暂停</h2>
+        <button id="resume-btn" class="btn primary">继续游戏</button>
+        <button id="fs-pause-btn" class="btn">全屏游玩</button>
+        <div class="quality-label">画质预设（即时生效）</div>
+        <div class="quality-row" id="quality-pause">
+          <button class="qbtn" data-q="ultra">极致</button>
+          <button class="qbtn" data-q="high">高</button>
+          <button class="qbtn" data-q="medium">中</button>
+          <button class="qbtn" data-q="low">流畅</button>
+        </div>
+        <div class="pause-row">
+          <button id="custom-btn" class="btn ghost">🎛 自定义按钮</button>
+          <button id="skip-btn" class="btn ghost">跳过当前任务</button>
+          <button id="restart-btn" class="btn ghost">重新开始</button>
+        </div>
+        <div class="controls-grid">
+          <div class="kb"><b>W A S D</b> 移动 / 驾驶</div>
+          <div class="kb"><b>Shift / 空格</b> 奔跑 / 跳跃（手刹）</div>
+          <div class="kb"><b>左键 / 右键</b> 射击 / 瞄准</div>
+          <div class="kb"><b>F / E</b> 上下车</div>
+          <div class="kb"><b>1-6 / 滚轮</b> 切换六种武器</div>
+          <div class="kb"><b>R / M / B / X</b> 换弹 / 静音 / 电台 / 切主角</div>
+          <div class="tc"><b>左摇杆</b> 移动 / 驾驶</div>
+          <div class="tc"><b>右侧滑屏</b> 转动视角</div>
+          <div class="tc"><b>开火 / 瞄准 / 跳跃</b> 右下按键</div>
+          <div class="tc"><b>换弹 / 上下车 / 换枪</b> 右下按键</div>
+          <div class="tc"><b>顶部切枪栏</b> 六种武器点选</div>
+          <div class="tc"><b>顶部按钮</b> 切换主角 / 静音 / 电台 / 全屏 / 暂停</div>
+          <div class="tc"><b>地图</b> 点小地图展开全屏地图，可拖动缩放</div>
+          <div class="tc"><b>自定义按钮</b> 点上方「🎛 自定义按钮」任意拖动</div>
+          <div class="kb"><b>G</b> 全屏地图（拖动 / 滚轮缩放）</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="death" class="overlay">
+      <div class="menu-inner small">
+        <div class="logo-sub" style="color:#ff5a6a">WASTED</div>
+        <h2 class="pause-title" style="color:#ff6a7a">你倒下了</h2>
+        <p class="tagline">双岸市不会忘记任何人。在银鹭岛广场重生（医疗费 $200）。</p>
+        <button id="respawn-btn" class="btn primary">重生（R）</button>
+      </div>
+    </div>
+
+    <div id="rotate-tip">
+      <div class="rotate-box">
+        <div class="rotate-ico">📱↻</div>
+        <h2>请横屏游玩</h2>
+        <p>双岸市已为手机与平板横屏做了完整适配，请把设备转成横屏继续。</p>
+        <button id="rotate-close" class="btn ghost">仍然竖屏游玩</button>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="loading-box">
+        <div class="spinner"></div>
+        <div id="loading-text">正在构建双岸市…</div>
+      </div>
+    </div>
+  </div>
+  <script src="./dist/three.min.js"></script>
+  <script src="./dist/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
