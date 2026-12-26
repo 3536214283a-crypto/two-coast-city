@@ -1,7 +1,7 @@
 {
-  "name": "双岸市 · TWO-COAST CITY",
-  "short_name": "双岸市",
-  "description": "双岸市开放世界动作游戏：双主角、跨海双桥、驾驶、枪战、通缉与任务，手机/平板/电脑全适配，支持全屏打开。",
+  "name": "斯洛亚特市 · SLOYAT CITY",
+  "short_name": "斯洛亚特市",
+  "description": "斯洛亚特市开放世界动作游戏：双主角、跨海双桥、驾驶、枪战、通缉与任务，手机/平板/电脑全适配，支持全屏打开。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

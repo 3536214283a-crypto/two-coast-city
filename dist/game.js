@@ -1,6 +1,6 @@
 /* =========================================================
-   TWO-COAST CITY · 双岸市 — 开放世界动作游戏 主程序
-   琥珀港 × 灰鹭城 · 镜潮海峡 · 双主角
+   SLOYAT CITY · 斯洛亚特市 — 开放世界动作游戏 主程序
+   金湾港 × 霜鸦城 · 银镜海峡 · 双主角
    Three.js r149 (UMD) · 手机触控 / 平板横屏 / 电脑键鼠
    ========================================================= */
 (function () {
@@ -25,10 +25,12 @@ var IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
 document.body.classList.toggle('touch', !!IS_TOUCH);
 
 /* ---------------- 世界常量 ---------------- */
-var PITCH = 52, ROAD = 16, WORLD_LIM = 400, GROUND_Y = 0.1;
+var PITCH = 52, ROAD = 32, WORLD_LIM = 400, GROUND_Y = 0.1;
 var ROADS = [-390, -338, -286, -234, -182, -130, -78, -26, 26, 78, 130, 182, 234, 286, 338, 390];
+var ROAD_NAMES_X = ['西境大道','霜鸦西街','银镜西街','白鸥西街','赤陶西街','金湾大桥','金湾西街','星港西街','星港东街','夜汐西街','白鸥大桥','白鸥东街','黑锚西街','苔原西街','潮声街','东境大道'];
+var ROAD_NAMES_Z = ['北境大道','松脂街','银镜北街','白鸥北街','赤陶大道','金湾大道','北岸街','北岸大道','南岸大道','星港街','夜汐大道','白鸥南街','黑锚大道','苔原街','潮声大道','南境大道'];
 var BLOCKS = [-364, -312, -260, -208, -156, -104, -52, 0, 52, 104, 156, 208, 260, 312, 364];
-var SEA_HALF = 26, BRIDGE_X = 130, BRIDGE_HALF = 8.4;
+var SEA_HALF = 26, BRIDGE_X = 130, BRIDGE_HALF = 18.0;
 var PLAZA = { x: 0, z: -104 };
 var PLAYER_START = { x: 0, z: -96 };
 var PARK_COORDS = { '-208,-104':1, '-104,-208':1, '104,-208':1, '156,52':1, '-208,52':1, '52,156':1, '-104,208':1, '260,-52':1, '-260,104':1 };
@@ -304,9 +306,9 @@ function makeRoadSlab(z0, z1) {
 makeRoadSlab(-WORLD_LIM - 40, -SEA_HALF);
 makeRoadSlab(SEA_HALF, WORLD_LIM + 40);
 
-var slabGeo = new T.BoxGeometry(38, 0.12, 38);
+var slabGeo = new T.BoxGeometry(20, 0.12, 20);
 var pavingTex = makePavingTexture();
-pavingTex.repeat.set(5, 5);
+pavingTex.repeat.set(3, 3);
 var slabMat = new T.MeshStandardMaterial({ map: pavingTex, roughness: 0.62, metalness: 0.18, envMapIntensity: 0.55 });
 var curbMat = new T.MeshStandardMaterial({ color: 0x3a4870, roughness: 0.5, metalness: 0.4, emissive: 0x0e1830, emissiveIntensity: 0.6 });
 
@@ -349,6 +351,19 @@ var baseWindowTex = [makeWindowTexture(11), makeWindowTexture(29), makeWindowTex
 var roofMat = new T.MeshStandardMaterial({ color: 0x141b2b, roughness: 0.82, metalness: 0.3, envMapIntensity: 0.5 });
 var winTexCache = {};
 var unitBox = new T.BoxGeometry(1, 1, 1);
+var BUILDINGS = [];
+var BUILDING_NAMES = ['金湾大厦','银镜中心','霜鸦商厦','霓虹公寓','白鸥酒店','赤陶工坊','海汐银行','斯洛亚特百货','苔原泽商务楼','夜汐影城','斯洛亚特时报','黑锚港务','海晶设计所','潮声律所','星港公寓','雾港咖啡楼'];
+var doorSignCache = {};
+function makeDoorSign(text) {
+  if (doorSignCache[text]) return doorSignCache[text];
+  try {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; var g = cv.getContext('2d');
+    g.fillStyle = 'rgba(4,10,20,0.9)'; g.fillRect(0, 0, 512, 96);
+    g.strokeStyle = '#3fe6ff'; g.lineWidth = 4; g.strokeRect(4, 4, 504, 88);
+    g.fillStyle = '#d8fbff'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+    var tx = new T.CanvasTexture(cv); doorSignCache[text] = tx; return tx;
+  } catch (e) { return null; }
+}
 
 function addBuilding(cx, cz, w, h, d, colorIdx) {
   var base = baseWindowTex[colorIdx % baseWindowTex.length];
@@ -393,6 +408,38 @@ function addBuilding(cx, cz, w, h, d, colorIdx) {
     sign.position.set(cx, GROUND_Y + Math.min(h - 2.2, 4 + srand() * 8), cz + d / 2 + 0.15);
     scene.add(sign);
   }
+  // 可进入的大门（每栋楼都有独立大堂）
+  (function () {
+    var idx = BUILDINGS.length;
+    var side = Math.floor(srand() * 4);
+    var nx = 0, nz = 0;
+    if (side === 0) nz = 1; else if (side === 1) nx = 1; else if (side === 2) nz = -1; else nx = -1;
+    var dx = cx + nx * (w / 2 + 0.09), dz = cz + nz * (d / 2 + 0.09);
+    var name = BUILDING_NAMES[idx % BUILDING_NAMES.length];
+    var fm = new T.MeshStandardMaterial({ color: 0x101826, roughness: 0.4, metalness: 0.7 });
+    var gm = new T.MeshStandardMaterial({ color: 0x9ff4ff, emissive: 0x1d9fc2, emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.3 });
+    var frame, glass, canopy;
+    if (nz !== 0) {
+      frame = new T.Mesh(new T.BoxGeometry(2.1, 2.75, 0.16), fm); frame.position.set(dx, 1.45, dz);
+      glass = new T.Mesh(new T.BoxGeometry(1.6, 2.35, 0.07), gm); glass.position.set(dx, 1.33, dz + nz * 0.07);
+      canopy = new T.Mesh(new T.BoxGeometry(2.6, 0.12, 1.0), fm); canopy.position.set(dx, 2.95, dz + nz * 0.45);
+    } else {
+      frame = new T.Mesh(new T.BoxGeometry(0.16, 2.75, 2.1), fm); frame.position.set(dx, 1.45, dz);
+      glass = new T.Mesh(new T.BoxGeometry(0.07, 2.35, 1.6), gm); glass.position.set(dx + nx * 0.07, 1.33, dz);
+      canopy = new T.Mesh(new T.BoxGeometry(1.0, 0.12, 2.6), fm); canopy.position.set(dx + nx * 0.45, 2.95, dz);
+    }
+    scene.add(frame); scene.add(glass); scene.add(canopy);
+    var step = new T.Mesh(new T.BoxGeometry(nz !== 0 ? 2.3 : 0.8, 0.12, nz !== 0 ? 0.8 : 2.3), new T.MeshStandardMaterial({ color: 0x26344a, roughness: 0.8 }));
+    step.position.set(dx + nx * 0.5, 0.16, dz + nz * 0.5); scene.add(step);
+    try {
+      var tx = makeDoorSign(name);
+      if (tx) {
+        var spr = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+        spr.scale.set(2.7, 0.5, 1); spr.position.set(dx + nx * 0.32, 3.35, dz + nz * 0.32); scene.add(spr);
+      }
+    } catch (e) {}
+    BUILDINGS.push({ idx: idx, cx: cx, cz: cz, w: w, d: d, h: h, nx: nx, nz: nz, doorX: dx, doorZ: dz, name: name });
+  })();
 }
 
 var treeTrunkMat = new T.MeshStandardMaterial({ color: 0x3d2c22, roughness: 0.9 });
@@ -429,7 +476,7 @@ function makeLamp(x, z) {
 }
 
 (function buildCity() {
-  // 街区地台（z=0 一整排是镜潮海峡）
+  // 街区地台（z=0 一整排是银镜海峡）
   for (var i = 0; i < BLOCKS.length; i++) {
     for (var j = 0; j < BLOCKS.length; j++) {
       var bx = BLOCKS[i], bz = BLOCKS[j];
@@ -438,25 +485,19 @@ function makeLamp(x, z) {
       slab.position.set(bx, GROUND_Y - 0.06, bz);
       slab.receiveShadow = true;
       scene.add(slab);
-      if (bx === PLAZA.x && bz === PLAZA.z) continue; // 银鹭岛广场
+      if (bx === PLAZA.x && bz === PLAZA.z) continue; // 白鸥岛广场
+      if ((bx === BLOCKS[9] && bz === BLOCKS[3]) || (bx === BLOCKS[5] && bz === BLOCKS[11])) continue; // 加油站/充电站
       if (PARK_COORDS[bx + ',' + bz]) {
-        for (var t = 0; t < 6; t++) makeTree(bx + sr(-13, 13), bz + sr(-13, 13));
+        for (var t = 0; t < 6; t++) makeTree(bx + sr(-6.2, 6.2), bz + sr(-6.2, 6.2));
         continue;
       }
-      var cells = [[-8.5, -8.5], [8.5, -8.5], [-8.5, 8.5], [8.5, 8.5]];
-      var order = [0, 1, 2, 3].sort(function () { return srand() - 0.5; });
-      var n = 1 + Math.floor(srand() * 2);
-      if (Math.abs(bx) <= 104 && Math.abs(bz) <= 260) n = 2;
-      for (var k = 0; k < n; k++) {
-        var cell = cells[order[k]];
-        var w = sr(10, 14.5), d = sr(10, 14.5);
-        var h = sr(8, 20) + (srand() < 0.22 ? sr(12, 24) : 0);
-        if (Math.abs(bx) > 260 || Math.abs(bz) > 260) h = sr(6, 14) + (srand() < 0.12 ? sr(6, 12) : 0);
-        addBuilding(bx + cell[0] + sr(-0.5, 0.5), bz + cell[1] + sr(-0.5, 0.5), w, h, d, Math.floor(srand() * 4));
-      }
+      var w = sr(8.2, 9.6), d = sr(8.2, 9.6);
+      var h = sr(11, 26) + (srand() < 0.28 ? sr(10, 26) : 0);
+      if (Math.abs(bx) > 260 || Math.abs(bz) > 260) h = sr(8, 18) + (srand() < 0.12 ? sr(6, 12) : 0);
+      addBuilding(bx + sr(-0.25, 0.25), bz + sr(-0.25, 0.25), w, h, d, Math.floor(srand() * 4));
     }
   }
-  // 银鹭岛广场：喷泉、树、灯
+  // 白鸥岛广场：喷泉、树、灯
   var px = PLAZA.x, pz = PLAZA.z;
   var fBase = new T.Mesh(new T.CylinderGeometry(3.1, 3.4, 0.9, 18), new T.MeshLambertMaterial({ color: 0x1d2942 }));
   fBase.position.set(px, GROUND_Y + 0.45, pz);
@@ -474,46 +515,18 @@ function makeLamp(x, z) {
   fRing.position.set(px, GROUND_Y + 0.12, pz);
   scene.add(fRing);
   buildingRects.push({ x1: px - 3.1, x2: px + 3.1, z1: pz - 3.1, z2: pz + 3.1 });
-  makeTree(px - 14, pz - 14); makeTree(px + 14, pz - 14); makeTree(px - 14, pz + 14); makeTree(px + 14, pz + 14);
-  makeLamp(px - 16, pz); makeLamp(px + 16, pz); makeLamp(px, pz - 16); makeLamp(px, pz + 16);
+  makeTree(px - 7.2, pz - 7.2); makeTree(px + 7.2, pz - 7.2); makeTree(px - 7.2, pz + 7.2); makeTree(px + 7.2, pz + 7.2);
+  makeLamp(px - 8.8, pz); makeLamp(px + 8.8, pz); makeLamp(px, pz - 8.8); makeLamp(px, pz + 8.8);
   // 道路边路灯
   var lampIdx = [2, 10];
   for (var r = 0; r < ROADS.length; r++) {
     for (var m = 0; m < lampIdx.length; m++) {
       var zz = BLOCKS[lampIdx[m]];
-      makeLamp(ROADS[r] + 8.6, zz);
-      makeLamp(BLOCKS[lampIdx[m]], ROADS[r] + 8.6);
+      makeLamp(ROADS[r] + 16.9, zz);
+      makeLamp(BLOCKS[lampIdx[m]], ROADS[r] + 16.9);
     }
   }
-  // 道路虚线
-  (function () {
-    var dashGeo = new T.PlaneGeometry(0.22, 2.4);
-    var dashMat = new T.MeshBasicMaterial({ color: 0x8fa4c4, transparent: true, opacity: 0.45 });
-    var perRoad = 126;
-    var inst = new T.InstancedMesh(dashGeo, dashMat, ROADS.length * perRoad * 2);
-    var dummy = new T.Object3D();
-    var count = 0;
-    for (var r = 0; r < ROADS.length; r++) {
-      var rx = ROADS[r];
-      var bridgeRoad = Math.abs(Math.abs(rx) - BRIDGE_X) < 0.5;
-      for (var n = 0; n < perRoad; n++) {
-        var p = -388 + n * (776 / perRoad) + 3;
-        if (bridgeRoad || Math.abs(p) >= SEA_HALF + 1) {
-          dummy.position.set(rx, 0.05, p);
-          dummy.rotation.set(-Math.PI / 2, 0, 0);
-          dummy.updateMatrix();
-          inst.setMatrixAt(count++, dummy.matrix);
-        }
-        dummy.position.set(p, 0.05, rx);
-        dummy.updateMatrix();
-        inst.setMatrixAt(count++, dummy.matrix);
-      }
-    }
-    inst.count = count;
-    inst.instanceMatrix.needsUpdate = true;
-    scene.add(inst);
-  })();
-  // 镜潮海峡：双桥
+  // 银镜海峡：双桥
   function makeBridge(bx) {
     var deck = new T.Mesh(new T.BoxGeometry(BRIDGE_HALF * 2 + 1.4, 0.32, SEA_HALF * 2 + 8), new T.MeshStandardMaterial({ color: 0x1a2644, roughness: 0.4, metalness: 0.6, envMapIntensity: 0.8 }));
     deck.position.set(bx, GROUND_Y - 0.16, 0);
@@ -824,9 +837,9 @@ function spawnSparks(x, y, z, n) {
 /* ---------------- 车辆 ---------------- */
 var cars = [];
 var carTargetCar = null, carTargetT = 0;
-var carNames = ['琥珀 GT', '夜行者', '港口出租', '电光轿跑', '午夜魅影', '蓝焰 RS'];
+var carNames = ['金湾 GT', '夜行者', '港口出租', '电光轿跑', '午夜魅影', '蓝焰 RS'];
 var carColors = [0x00e5ff, 0xff2d95, 0xffd23f, 0x8b5cff, 0xff7a2f, 0xe8eef8, 0x2c3348, 0x36e08a];
-var glassMat = new T.MeshStandardMaterial({ color: 0x0a1526, roughness: 0.06, metalness: 0.45, transparent: true, opacity: 0.84, envMapIntensity: 1.9 });
+var glassMat = new T.MeshStandardMaterial({ color: 0x12233a, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.40, envMapIntensity: 1.7, depthWrite: false });
 
 var tireGeo = new T.CylinderGeometry(0.37, 0.37, 0.27, 22, 1); tireGeo.rotateZ(Math.PI / 2);
 var rimGeo = new T.CylinderGeometry(0.235, 0.235, 0.278, 18); rimGeo.rotateZ(Math.PI / 2);
@@ -855,6 +868,63 @@ var CAR_SPECS = {
     body: [[-2.32, 0.3], [-2.34, 1.02], [-2.3, 1.1], [1.3, 1.1], [1.95, 1.06], [2.34, 0.96], [2.34, 0.5], [2.24, 0.3], [2.0, 0.22], [-2.0, 0.22]],
     greenhouse: [[-2.3, 1.1], [-2.3, 1.76], [-2.12, 1.86], [0.45, 1.86], [1.3, 1.1]]
   }
+};
+/* 载具变体：同平台不同尺寸/用途 */
+function carVariant(baseName, o) {
+  var b = CAR_SPECS[baseName];
+  var ys = o.height || 1, zs = o.len || 1;
+  var s = {};
+  for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) s[k] = b[k];
+  s.width = o.width || b.width;
+  s.axF = b.axF * zs; s.axR = b.axR * zs;
+  s.frontZ = b.frontZ * zs; s.rearZ = b.rearZ * zs;
+  s.beltY = b.beltY * ys; s.headY = b.headY * ys; s.tailY = b.tailY * ys;
+  s.spoiler = o.spoiler !== undefined ? o.spoiler : b.spoiler;
+  s.bPillarZ = b.bPillarZ * zs;
+  s.body = b.body.map(function (p) { return [p[0] * zs, p[1] * ys]; });
+  s.greenhouse = b.greenhouse.map(function (p) { return [p[0] * zs, p[1] * ys]; });
+  s.bed = !!o.bed; s.taxi = !!o.taxi; s.police = !!o.police;
+  return s;
+}
+CAR_SPECS.supercar = carVariant('coupe', { height: 0.84, len: 1.03, width: 2.0, spoiler: true });
+CAR_SPECS.sport = carVariant('coupe', { height: 0.9, len: 1.0, width: 1.9, spoiler: true });
+CAR_SPECS.muscle = carVariant('coupe', { height: 1.01, len: 1.06, width: 1.98, spoiler: false });
+CAR_SPECS.suv = carVariant('sedan', { height: 1.28, len: 1.06, width: 2.0, spoiler: false });
+CAR_SPECS.offroad = carVariant('sedan', { height: 1.35, len: 1.02, width: 2.06, spoiler: false });
+CAR_SPECS.hatch = carVariant('sedan', { height: 1.08, len: 0.84, width: 1.82, spoiler: false });
+CAR_SPECS.pickup = carVariant('sedan', { height: 1.16, len: 1.12, width: 2.0, spoiler: false, bed: true });
+CAR_SPECS.truck = carVariant('van', { height: 1.42, len: 1.7, width: 2.3, spoiler: false });
+CAR_SPECS.bus = { width: 2.5, axF: 2.75, axR: 2.55, frontZ: 4.9, rearZ: -4.86, beltY: 1.55, headY: 0.95, tailY: 1.1, spoiler: false, bPillarZ: 0, body: [[-4.78, 0.42], [-4.85, 0.9], [-4.8, 1.55], [4.62, 1.55], [4.85, 1.2], [4.85, 0.52], [4.6, 0.38], [-4.5, 0.38]], greenhouse: [[-4.7, 1.55], [-4.7, 2.78], [4.6, 2.78], [4.8, 1.55]] };
+CAR_SPECS.limo = carVariant('sedan', { height: 1.05, len: 1.5, width: 1.95, spoiler: false });
+CAR_SPECS.taxi = carVariant('sedan', { height: 1.02, len: 1.0, width: 1.86, spoiler: false, taxi: true });
+CAR_SPECS.police = carVariant('sedan', { height: 1.02, len: 1.02, width: 1.92, spoiler: false, police: true });
+CAR_SPECS.moto = { width: 0.72, axF: 0.7, axR: 0.68, frontZ: 1.02, rearZ: -0.95, beltY: 0.9, headY: 0.95, tailY: 0.8, bike: true, bikeR: 0.31 };
+CAR_SPECS.bike = { width: 0.55, axF: 0.62, axR: 0.6, frontZ: 0.9, rearZ: -0.86, beltY: 0.78, headY: 0.84, tailY: 0.68, bike: true, bikeR: 0.29 };
+
+/* 车辆物理/能量参数（按风格） */
+var CAR_PHYS = {
+  coupe:    { mass: 1360, accel: 14.0, maxSpeed: 42, brake: 34, grip: 6.8, steer: 1.00, drive: 'rwd', fuelType: 'gas', tank: 52, burn: 0.075, offroad: 0.80 },
+  sedan:    { mass: 1320, accel: 10.5, maxSpeed: 38, brake: 31, grip: 6.5, steer: 1.00, drive: 'fwd', fuelType: 'gas', tank: 50, burn: 0.070, offroad: 0.78 },
+  van:      { mass: 1950, accel: 8.0,  maxSpeed: 31, brake: 26, grip: 5.5, steer: 0.92, drive: 'rwd', fuelType: 'gas', tank: 68, burn: 0.095, offroad: 0.78 },
+  supercar: { mass: 1480, accel: 19.0, maxSpeed: 50, brake: 40, grip: 8.0, steer: 1.15, drive: 'awd', fuelType: 'ev',  tank: 80, burn: 0.105, offroad: 0.72 },
+  sport:    { mass: 1320, accel: 15.5, maxSpeed: 46, brake: 36, grip: 7.2, steer: 1.08, drive: 'rwd', fuelType: 'gas', tank: 55, burn: 0.085, offroad: 0.76 },
+  muscle:   { mass: 1560, accel: 16.5, maxSpeed: 44, brake: 31, grip: 6.0, steer: 0.95, drive: 'rwd', fuelType: 'gas', tank: 62, burn: 0.105, offroad: 0.76 },
+  suv:      { mass: 1980, accel: 9.5,  maxSpeed: 36, brake: 29, grip: 5.9, steer: 0.90, drive: 'awd', fuelType: 'gas', tank: 70, burn: 0.095, offroad: 0.94 },
+  offroad:  { mass: 2050, accel: 9.0,  maxSpeed: 34, brake: 28, grip: 5.7, steer: 0.92, drive: 'awd', fuelType: 'gas', tank: 75, burn: 0.100, offroad: 1.00 },
+  hatch:    { mass: 1080, accel: 9.5,  maxSpeed: 34, brake: 29, grip: 6.3, steer: 1.00, drive: 'fwd', fuelType: 'ev',  tank: 45, burn: 0.065, offroad: 0.80 },
+  pickup:   { mass: 2050, accel: 9.0,  maxSpeed: 34, brake: 28, grip: 5.8, steer: 0.92, drive: 'rwd', fuelType: 'gas', tank: 76, burn: 0.100, offroad: 0.92 },
+  truck:    { mass: 8500, accel: 5.5,  maxSpeed: 24, brake: 21, grip: 4.7, steer: 0.82, drive: 'rwd', fuelType: 'gas', tank: 160, burn: 0.20, offroad: 0.72 },
+  bus:      { mass: 11000, accel: 5.0, maxSpeed: 23, brake: 19, grip: 4.5, steer: 0.80, drive: 'rwd', fuelType: 'gas', tank: 150, burn: 0.20, offroad: 0.72 },
+  limo:     { mass: 2100, accel: 9.0,  maxSpeed: 34, brake: 29, grip: 5.8, steer: 0.90, drive: 'rwd', fuelType: 'gas', tank: 80, burn: 0.105, offroad: 0.74 },
+  taxi:     { mass: 1340, accel: 10.5, maxSpeed: 38, brake: 31, grip: 6.5, steer: 1.00, drive: 'fwd', fuelType: 'gas', tank: 50, burn: 0.070, offroad: 0.78 },
+  police:   { mass: 1420, accel: 13.5, maxSpeed: 44, brake: 36, grip: 7.0, steer: 1.05, drive: 'awd', fuelType: 'gas', tank: 60, burn: 0.090, offroad: 0.78 },
+  moto:     { mass: 230,  accel: 14.0, maxSpeed: 44, brake: 38, grip: 6.0, steer: 1.20, drive: 'rwd', fuelType: 'gas', tank: 16, burn: 0.035, offroad: 0.66 },
+  bike:     { mass: 90,   accel: 3.8,  maxSpeed: 15, brake: 16, grip: 4.2, steer: 1.45, drive: 'rwd', fuelType: 'human', tank: 0, burn: 0, offroad: 0.88 }
+};
+var STYLE_NAMES = {
+  coupe: '金湾 GT', sedan: '港都轿车', van: '港务面包车', supercar: '极光超跑', sport: '夜风跑车', muscle: '铁砧肌肉车',
+  suv: '斯洛亚特 SUV', offroad: '红土越野', hatch: '海晶两厢', pickup: '苔原皮卡', truck: '黑锚重卡', bus: '斯洛亚特巴士',
+  limo: '霓虹礼宾', taxi: '金湾出租', police: '斯洛亚特警车', moto: '海风摩托', bike: '岸线单车'
 };
 
 function extrudeCarProfile(pts, width, bth, bsz) {
@@ -1010,17 +1080,389 @@ function buildCarMesh(colorHex, styleName) {
   var glow = new T.Mesh(new T.PlaneGeometry(spec.frontZ - spec.rearZ + 0.7, spec.width + 0.55), new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.045; // 车底光圈不再显示（此前像一圈碰撞盒）
 
+  var roofTop = 0; for (var rt = 0; rt < gpts.length; rt++) roofTop = Math.max(roofTop, gpts[rt][1]);
+  if (spec.taxi) {
+    var sign = new T.Mesh(new T.BoxGeometry(0.66, 0.2, 0.26), new T.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb81f, emissiveIntensity: 0.9, roughness: 0.4 }));
+    sign.position.set(0, roofTop + 0.17, -0.15); chassis.add(sign);
+  }
+  if (spec.police) {
+    var bar = new T.Group(); bar.position.set(0, roofTop + 0.14, -0.05);
+    var lb = new T.Mesh(new T.BoxGeometry(0.38, 0.15, 0.22), new T.MeshStandardMaterial({ color: 0x2f7bff, emissive: 0x2f7bff, emissiveIntensity: 2.2 }));
+    lb.position.x = -0.21; bar.add(lb);
+    var rb = new T.Mesh(new T.BoxGeometry(0.38, 0.15, 0.22), new T.MeshStandardMaterial({ color: 0xff2d55, emissive: 0xff2d55, emissiveIntensity: 2.2 }));
+    rb.position.x = 0.21; bar.add(rb);
+    chassis.add(bar);
+  }
+  if (spec.bed) {
+    var bedLen = Math.abs(spec.rearZ) * 0.62;
+    var bed = new T.Mesh(new T.BoxGeometry(spec.width * 0.82, 0.1, bedLen), carTrimMat);
+    bed.position.set(0, spec.beltY + 0.045, spec.rearZ + bedLen * 0.5 + 0.05); chassis.add(bed);
+    for (var bs = -1; bs <= 1; bs += 2) {
+      var rail = new T.Mesh(new T.BoxGeometry(0.08, 0.2, bedLen), paint);
+      rail.position.set(bs * spec.width * 0.39, spec.beltY + 0.13, spec.rearZ + bedLen * 0.5 + 0.05); chassis.add(rail);
+    }
+  }
+  try { addCarInterior(chassis, spec, paint, styleName); } catch (e) {}
+  try { mergeChassisByMaterial(chassis); } catch (e) {}
   chassis.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
   return { group: g, chassis: chassis, body: body, cabin: gh, bodyMat: paint, glow: glow, wheels: wheels, headMat: headMat, tailMat: tailMat, headGlows: headGlows, tailGlows: tailGlows, spec: spec };
 }
 
+
+
+/* 将静态车身零件按材质合并，降低 draw call（车内饰、公交零件很多） */
+function mergeChassisByMaterial(chassis) {
+  if (!chassis || chassis.userData.__merged) return;
+  chassis.updateMatrixWorld(true);
+  var buckets = {}, order = [], dead = [];
+  chassis.traverse(function (o) {
+    if (!o.isMesh || !o.geometry || Array.isArray(o.material)) return;
+    if (o.userData && o.userData.noMerge) return;
+    var mat = o.material, key = mat.uuid;
+    if (!buckets[key]) { buckets[key] = { mat: mat, geos: [] }; order.push(key); }
+    var g2 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g2.applyMatrix4(o.matrixWorld);
+    if (!g2.attributes.normal) g2.computeVertexNormals();
+    buckets[key].geos.push(g2);
+    dead.push(o);
+  });
+  for (var i = 0; i < dead.length; i++) if (dead[i].parent) dead[i].parent.remove(dead[i]);
+  for (var k = 0; k < order.length; k++) {
+    var bk = buckets[order[k]], geos = bk.geos;
+    var total = 0;
+    for (var j = 0; j < geos.length; j++) total += geos[j].attributes.position.count;
+    var pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = new Float32Array(total * 2);
+    var offV = 0;
+    for (var j2 = 0; j2 < geos.length; j2++) {
+      var gg = geos[j2], pa = gg.attributes.position.array, na = gg.attributes.normal.array;
+      pos.set(pa, offV * 3); nor.set(na, offV * 3);
+      if (gg.attributes.uv) uv.set(gg.attributes.uv.array, offV * 2);
+      offV += gg.attributes.position.count;
+      gg.dispose();
+    }
+    var mgeo = new T.BufferGeometry();
+    mgeo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    mgeo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+    mgeo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    mgeo.computeBoundingSphere();
+    var mesh = new T.Mesh(mgeo, bk.mat);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    chassis.add(mesh);
+  }
+  chassis.userData.__merged = true;
+}
+
+/* ---------------- 汽车内饰 ---------------- */
+var carSeatMatA = new T.MeshStandardMaterial({ color: 0x1d2432, roughness: 0.92 });
+var carSeatMatB = new T.MeshStandardMaterial({ color: 0x313a4e, roughness: 0.9 });
+var carDashMat = new T.MeshStandardMaterial({ color: 0x11151f, roughness: 0.55, metalness: 0.25 });
+var carScreenMat = new T.MeshBasicMaterial({ color: 0x4df0ff });
+var carFloorMat = new T.MeshStandardMaterial({ color: 0x0d1018, roughness: 0.95 });
+
+function addCarInterior(chassis, spec, paint, styleName) {
+  if (!spec.body || !spec.greenhouse) return;
+  var gpts = spec.greenhouse, gn = gpts.length;
+  var half = spec.width / 2;
+  var frontBase = gpts[gn - 1][0], rearBase = gpts[0][0];
+  var dashZ = frontBase - 0.28;
+  var eyeY = spec.beltY + 0.36;
+  // 仪表台
+  var dash = new T.Mesh(new T.BoxGeometry(spec.width - 0.22, 0.2, 0.42), carDashMat);
+  dash.position.set(0, spec.beltY + 0.12, dashZ); chassis.add(dash);
+  var dtop = new T.Mesh(new T.BoxGeometry(spec.width - 0.34, 0.06, 0.26), carSeatMatB);
+  dtop.position.set(0, spec.beltY + 0.24, dashZ); chassis.add(dtop);
+  // 中控屏
+  var screen = new T.Mesh(new T.BoxGeometry(0.34, 0.16, 0.02), carScreenMat);
+  screen.position.set(0.02, spec.beltY + 0.27, dashZ - 0.16); screen.rotation.x = -0.35; chassis.add(screen);
+  // 方向盘（左舵）
+  var wheelGrp = new T.Group(); wheelGrp.position.set(-0.37, spec.beltY + 0.34, dashZ - 0.26); wheelGrp.rotation.x = -1.02;
+  var sw = new T.Mesh(new T.TorusGeometry(0.17, 0.028, 8, 18), carTrimMat); wheelGrp.add(sw);
+  var swh = new T.Mesh(new T.BoxGeometry(0.31, 0.035, 0.035), carTrimMat); wheelGrp.add(swh);
+  var swv = new T.Mesh(new T.BoxGeometry(0.035, 0.31, 0.035), carTrimMat); wheelGrp.add(swv);
+  var hub = new T.Mesh(new T.CylinderGeometry(0.055, 0.055, 0.06, 10), chromeMat); hub.rotation.x = Math.PI / 2; wheelGrp.add(hub);
+  chassis.add(wheelGrp);
+  // 排挡
+  var gear = new T.Mesh(new T.BoxGeometry(0.07, 0.2, 0.07), chromeMat); gear.position.set(0.01, spec.beltY + 0.28, dashZ - 0.62); gear.rotation.x = -0.2; chassis.add(gear);
+  var consoleBox = new T.Mesh(new T.BoxGeometry(0.24, 0.26, 0.9), carDashMat); consoleBox.position.set(0, spec.beltY - 0.02, dashZ - 0.48); chassis.add(consoleBox);
+  // 前排座椅
+  var seatBaseY = spec.beltY + 0.02;
+  function seat(x, z, w, depth, tilted) {
+    var base = new T.Mesh(new T.BoxGeometry(w, 0.14, depth), carSeatMatA);
+    base.position.set(x, seatBaseY + 0.06, z); chassis.add(base);
+    var back = new T.Mesh(new T.BoxGeometry(w, 0.62, 0.13), carSeatMatA);
+    back.position.set(x, seatBaseY + 0.42, z - depth / 2 + 0.03); back.rotation.x = -0.16; chassis.add(back);
+    var head = new T.Mesh(new T.BoxGeometry(w * 0.62, 0.2, 0.11), carSeatMatB);
+    head.position.set(x, seatBaseY + 0.8, z - depth / 2 - 0.06); head.rotation.x = -0.16; chassis.add(head);
+  }
+  seat(-0.38, dashZ - 0.9, 0.5, 0.5, 0); seat(0.38, dashZ - 0.9, 0.5, 0.5, 0);
+  // 后排
+  var benchZ = rearBase + Math.min(0.95, (frontBase - rearBase) * 0.32);
+  if (frontBase - rearBase > 1.8) {
+    var bw = Math.min(spec.width - 0.34, 1.45);
+    var bb = new T.Mesh(new T.BoxGeometry(bw, 0.14, 0.55), carSeatMatA); bb.position.set(0, seatBaseY + 0.06, benchZ); chassis.add(bb);
+    var bk = new T.Mesh(new T.BoxGeometry(bw, 0.6, 0.13), carSeatMatA); bk.position.set(0, seatBaseY + 0.4, benchZ - 0.32); bk.rotation.x = -0.18; chassis.add(bk);
+    for (var hh = -1; hh <= 1; hh += 2) {
+      var hr = new T.Mesh(new T.BoxGeometry(bw * 0.3, 0.19, 0.1), carSeatMatB); hr.position.set(hh * bw * 0.26, seatBaseY + 0.76, benchZ - 0.38); hr.rotation.x = -0.18; chassis.add(hr);
+    }
+    if (spec.bed) {
+      var tray = new T.Mesh(new T.BoxGeometry(spec.width - 0.25, 0.05, Math.abs(spec.rearZ) * 0.55), carFloorMat);
+      tray.position.set(0, spec.beltY + 0.05, spec.rearZ + Math.abs(spec.rearZ) * 0.3); chassis.add(tray);
+    } else {
+      var rearShelf = new T.Mesh(new T.BoxGeometry(spec.width - 0.3, 0.06, Math.abs(rearBase) * 0.55), carFloorMat);
+      rearShelf.position.set(0, spec.beltY + 0.02, (rearBase + benchZ - 0.3) / 2 - 0.15); chassis.add(rearShelf);
+    }
+  }
+  // 顶灯
+  var roofLight = new T.Mesh(new T.BoxGeometry(0.26, 0.025, 0.46), new T.MeshBasicMaterial({ color: 0xfff2cf }));
+  roofLight.position.set(0, spec.beltY + 0.52, 0.0); chassis.add(roofLight);
+  // 门内侧把手/饰条
+  for (var ds = -1; ds <= 1; ds += 2) {
+    var strip = new T.Mesh(new T.BoxGeometry(0.025, 0.035, frontBase - rearBase - 0.8), chromeMat);
+    strip.position.set(ds * (half - 0.07), spec.beltY + 0.08, (frontBase + rearBase) / 2); chassis.add(strip);
+  }
+}
+
+/* ---------------- 斯洛亚特巴士（专用模型，可第一人称进入驾驶位） ---------------- */
+function makeBusCanvasTexture(text, sub, colorCss, w, h) {
+  var cv = document.createElement('canvas'); cv.width = w || 512; cv.height = h || 96;
+  var g = cv.getContext('2d');
+  g.fillStyle = '#050a12'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = colorCss; g.lineWidth = 4; g.strokeRect(3, 3, cv.width - 6, cv.height - 6);
+  g.fillStyle = '#ffd54a'; g.font = 'bold 62px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text || 'BUS', 18, cv.height / 2 - 2);
+  if (sub) { g.fillStyle = '#e8fbff'; g.font = 'bold 38px sans-serif'; g.textAlign = 'right'; g.fillText(sub, cv.width - 16, cv.height / 2); }
+  var tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding; return tx;
+}
+
+function buildBusMesh(colorHex, busName) {
+  var spec = CAR_SPECS.bus;
+  var g = new T.Group(), chassis = new T.Group(); g.add(chassis);
+  var paint = new T.MeshStandardMaterial({ color: colorHex, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.1 });
+  var cream = new T.MeshStandardMaterial({ color: 0xe8edf4, metalness: 0.25, roughness: 0.45 });
+  var dark = new T.MeshStandardMaterial({ color: 0x0c111a, roughness: 0.55, metalness: 0.35 });
+  var floorMat = new T.MeshStandardMaterial({ color: 0x121722, roughness: 0.95 });
+  var seatA = new T.MeshStandardMaterial({ color: 0x1a3b6e, roughness: 0.9 });
+  var seatB = new T.MeshStandardMaterial({ color: 0x2c5e9e, roughness: 0.9 });
+  var seatFrame = new T.MeshStandardMaterial({ color: 0x0e1320, roughness: 0.6, metalness: 0.4 });
+  var ledMat = new T.MeshBasicMaterial({ color: 0xdff8ff });
+  var routeTxt = (busName || '公交').replace('公交 ', '').split(' · ')[0];
+  var routeSub = (busName || '').split(' · ')[1] || '斯洛亚特公交';
+  var colorCss = '#' + ('000000' + (colorHex >>> 0).toString(16)).slice(-6);
+
+  // 车身下半壳
+  var lower = new T.Mesh(extrudeCarProfile(spec.body, spec.width, 0.09, 0.07), paint);
+  lower.castShadow = true; lower.receiveShadow = true; chassis.add(lower);
+  // 车身中段/上半围板（喷漆）
+  var upper = new T.Mesh(new T.BoxGeometry(2.44, 1.28, 9.42), paint); upper.position.set(0, 2.18, -0.08); upper.castShadow = true; chassis.add(upper);
+  // 车顶
+  var roof = new T.Mesh(new T.BoxGeometry(2.5, 0.16, 9.44), cream); roof.position.set(0, 2.88, -0.08); roof.castShadow = true; chassis.add(roof);
+  var roofLip = new T.Mesh(new T.BoxGeometry(2.54, 0.08, 9.5), dark); roofLip.position.set(0, 2.78, -0.08); chassis.add(roofLip);
+  // 车顶空调/电池包
+  var ac = new T.Mesh(new T.BoxGeometry(1.45, 0.22, 2.6), cream); ac.position.set(0, 3.07, -1.4); chassis.add(ac);
+  var acGrille = new T.Mesh(new T.BoxGeometry(1.1, 0.06, 2.0), dark); acGrille.position.set(0, 3.19, -1.4); chassis.add(acGrille);
+  for (var rh = 0; rh < 3; rh++) { var hatch = new T.Mesh(new T.BoxGeometry(0.62, 0.045, 0.72), dark); hatch.position.set(0, 3.0, 1.6 + rh * 1.0); chassis.add(hatch); }
+
+  // 侧窗玻璃（每侧 6 块，窗间留喷漆立柱）
+  var winZ = [-3.95, -2.62, -1.29, 0.04, 1.37, 2.7];
+  for (var ws = -1; ws <= 1; ws += 2) {
+    for (var wi = 0; wi < winZ.length; wi++) {
+      var wz = winZ[wi];
+      if (ws === -1 && (Math.abs(wz - 3.75) < 0.8 || Math.abs(wz + 1.65) < 0.8)) continue; // 右侧车门位置留空
+      var pane = new T.Mesh(new T.BoxGeometry(0.035, 1.02, 1.19), glassMat); pane.position.set(ws * 1.223, 2.18, wz); chassis.add(pane);
+    }
+    // 车窗上下沿亮条
+    var sill = new T.Mesh(new T.BoxGeometry(0.03, 0.045, 9.2), chromeMat); sill.position.set(ws * 1.24, 1.66, -0.1); chassis.add(sill);
+    var topRail = new T.Mesh(new T.BoxGeometry(0.03, 0.045, 9.2), chromeMat); topRail.position.set(ws * 1.24, 2.72, -0.1); chassis.add(topRail);
+    // 侧面线路牌
+    var sideSign = new T.Mesh(new T.PlaneGeometry(1.35, 0.28), new T.MeshBasicMaterial({ map: makeBusCanvasTexture(routeTxt, routeSub, colorCss, 512, 96) }));
+    sideSign.position.set(ws * 1.247, 1.42, 3.15); sideSign.rotation.y = ws > 0 ? Math.PI / 2 : -Math.PI / 2; chassis.add(sideSign);
+  }
+
+  // 右侧车门（局部 -x 侧）：前门+后门
+  function makeDoor(zPos, width) {
+    var frame = new T.Mesh(new T.BoxGeometry(0.06, 2.25, width), dark); frame.position.set(-1.235, 1.53, zPos); chassis.add(frame);
+    var glass = new T.Mesh(new T.BoxGeometry(0.075, 1.38, width - 0.16), glassMat); glass.position.set(-1.25, 1.85, zPos); chassis.add(glass);
+    var split = new T.Mesh(new T.BoxGeometry(0.085, 1.42, 0.04), dark); split.position.set(-1.25, 1.85, zPos); chassis.add(split);
+    var step = new T.Mesh(new T.BoxGeometry(0.34, 0.06, width), dark); step.position.set(-1.35, 0.5, zPos); chassis.add(step);
+    for (var hl2 = -1; hl2 <= 1; hl2 += 2) { var hnd = new T.Mesh(new T.BoxGeometry(0.05, 0.3, 0.045), chromeMat); hnd.position.set(-1.285, 1.72, zPos + hl2 * 0.12); chassis.add(hnd); }
+  }
+  makeDoor(3.75, 1.12); makeDoor(-1.65, 1.12);
+
+  // 前挡风+后窗
+  var wsGlass = new T.Mesh(new T.BoxGeometry(2.28, 1.2, 0.05), glassMat); wsGlass.position.set(0, 2.26, 4.77); wsGlass.rotation.x = -0.06; chassis.add(wsGlass);
+  var wsTop = new T.Mesh(new T.BoxGeometry(2.36, 0.12, 0.16), paint); wsTop.position.set(0, 2.86, 4.68); chassis.add(wsTop);
+  var rearGlass = new T.Mesh(new T.BoxGeometry(2.02, 0.86, 0.05), glassMat); rearGlass.position.set(0, 2.3, -4.74); chassis.add(rearGlass);
+  var rearPanel = new T.Mesh(new T.BoxGeometry(2.32, 0.72, 0.05), paint); rearPanel.position.set(0, 1.27, -4.77); chassis.add(rearPanel);
+  // 前脸保险杠/格栅/车灯
+  var bumperF = new T.Mesh(new T.BoxGeometry(2.46, 0.22, 0.22), dark); bumperF.position.set(0, 0.62, 4.86); chassis.add(bumperF);
+  var grille = new T.Mesh(new T.BoxGeometry(1.1, 0.2, 0.05), dark); grille.position.set(0, 0.95, 4.88); chassis.add(grille);
+  var headMat = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0cc, emissiveIntensity: 2.4, roughness: 0.2 });
+  var tailMat = new T.MeshStandardMaterial({ color: 0x35000c, emissive: 0xff1f4d, emissiveIntensity: 1.7, roughness: 0.25 });
+  var headGlows = [], tailGlows = [];
+  for (var l = -1; l <= 1; l += 2) {
+    var lamp = new T.Mesh(new T.BoxGeometry(0.46, 0.15, 0.06), headMat); lamp.position.set(l * 0.86, 0.96, 4.9); chassis.add(lamp);
+    var hg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff2d2, transparent: true, opacity: 0.65, blending: T.AdditiveBlending, depthWrite: false }));
+    hg.scale.set(1.25, 0.62, 1); hg.position.set(l * 0.86, 0.96, 5.0); chassis.add(hg); headGlows.push(hg);
+    var tl = new T.Mesh(new T.BoxGeometry(0.3, 0.42, 0.06), tailMat); tl.position.set(l * 0.98, 1.3, -4.86); chassis.add(tl);
+    var tg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff2d55, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false }));
+    tg.scale.set(0.8, 0.7, 1); tg.position.set(l * 0.98, 1.3, -4.96); chassis.add(tg); tailGlows.push(tg);
+  }
+  // 线路显示屏（前、后、左前）
+  var frontSign = new T.Mesh(new T.PlaneGeometry(2.05, 0.34), new T.MeshBasicMaterial({ map: makeBusCanvasTexture(routeTxt, routeSub, colorCss, 512, 96) }));
+  frontSign.position.set(0, 2.83, 4.81); chassis.add(frontSign);
+  var rearSign = new T.Mesh(new T.PlaneGeometry(1.2, 0.26), new T.MeshBasicMaterial({ map: makeBusCanvasTexture(routeTxt, routeSub, colorCss, 512, 96) }));
+  rearSign.position.set(0, 2.62, -4.83); rearSign.rotation.y = Math.PI; chassis.add(rearSign);
+  var plate1 = new T.Mesh(new T.BoxGeometry(0.5, 0.13, 0.02), plateMat); plate1.position.set(0, 0.63, 4.98); chassis.add(plate1);
+  var plate2 = new T.Mesh(new T.BoxGeometry(0.5, 0.13, 0.02), plateMat); plate2.position.set(0, 0.63, -4.9); plate2.rotation.y = Math.PI; chassis.add(plate2);
+  // 雨刷
+  for (var wp2 = -1; wp2 <= 1; wp2 += 2) { var wiper = new T.Mesh(new T.BoxGeometry(0.04, 0.68, 0.035), dark); wiper.position.set(wp2 * 0.5, 2.0, 4.84); wiper.rotation.z = wp2 * 0.5; chassis.add(wiper); }
+
+  // 车轮（前 2 + 后双轴 4）
+  var busTireGeo = new T.CylinderGeometry(0.48, 0.48, 0.32, 20, 1); busTireGeo.rotateZ(Math.PI / 2);
+  var busRimGeo = new T.CylinderGeometry(0.29, 0.29, 0.33, 16); busRimGeo.rotateZ(Math.PI / 2);
+  var busHubGeo = new T.CylinderGeometry(0.1, 0.1, 0.35, 12); busHubGeo.rotateZ(Math.PI / 2);
+  var busSpokeGeo = new T.BoxGeometry(0.34, 0.075, 0.5);
+  var wheels = [];
+  function addBusWheel(sx, z, front) {
+    var pivot = new T.Group(); pivot.position.set(sx, 0.48, z); g.add(pivot);
+    var spin = new T.Group(); pivot.add(spin);
+    var tire = new T.Mesh(busTireGeo, tireMat); tire.castShadow = true; spin.add(tire);
+    var rim = new T.Mesh(busRimGeo, rimMat); spin.add(rim);
+    var hub = new T.Mesh(busHubGeo, chromeMat); spin.add(hub);
+    for (var k = 0; k < 5; k++) { var sp = new T.Mesh(busSpokeGeo, rimMat); sp.rotation.x = k * Math.PI * 0.4; spin.add(sp); }
+    wheels.push({ pivot: pivot, spin: spin, front: front });
+  }
+  for (var sx = -1; sx <= 1; sx += 2) { addBusWheel(sx * 1.18, 3.0, true); addBusWheel(sx * 1.18, -2.35, false); addBusWheel(sx * 1.18, -3.45, false); }
+  // 轮拱
+  for (var sx2 = -1; sx2 <= 1; sx2 += 2) {
+    var archF = new T.Mesh(new T.BoxGeometry(0.12, 0.85, 1.25), dark); archF.position.set(sx2 * 1.25, 0.85, 3.0); chassis.add(archF);
+    var archR = new T.Mesh(new T.BoxGeometry(0.12, 0.85, 2.25), dark); archR.position.set(sx2 * 1.25, 0.85, -2.9); chassis.add(archR);
+  }
+
+  // 车内：地板、通道、灯带
+  var floor = new T.Mesh(new T.BoxGeometry(2.26, 0.08, 9.1), floorMat); floor.position.set(0, 0.5, -0.08); chassis.add(floor);
+  var aisle = new T.Mesh(new T.BoxGeometry(0.78, 0.025, 8.9), new T.MeshStandardMaterial({ color: 0x1b2333, roughness: 0.85 })); aisle.position.set(0, 0.56, -0.1); chassis.add(aisle);
+  for (var cl = -1; cl <= 1; cl += 2) {
+    var ceilLight = new T.Mesh(new T.BoxGeometry(0.16, 0.03, 8.0), new T.MeshBasicMaterial({ color: 0xd8fbff })); ceilLight.position.set(cl * 0.62, 2.78, -0.1); chassis.add(ceilLight);
+  }
+  // 司机区：左舵（局部 -x 侧）、仪表台、方向盘、座椅
+  var dash = new T.Mesh(new T.BoxGeometry(2.1, 0.34, 0.42), dark); dash.position.set(0, 1.62, 4.28); chassis.add(dash);
+  var cluster = new T.Mesh(new T.BoxGeometry(0.5, 0.24, 0.03), new T.MeshBasicMaterial({ color: 0x39d8ff })); cluster.position.set(-0.72, 1.78, 4.08); cluster.rotation.x = -0.3; chassis.add(cluster);
+  var busWheel = new T.Group(); busWheel.position.set(-0.72, 1.82, 4.05); busWheel.rotation.x = -0.95;
+  busWheel.add(new T.Mesh(new T.TorusGeometry(0.26, 0.035, 8, 22), dark));
+  var bwh = new T.Mesh(new T.BoxGeometry(0.5, 0.05, 0.05), dark); busWheel.add(bwh);
+  var bwv = new T.Mesh(new T.BoxGeometry(0.05, 0.5, 0.05), dark); busWheel.add(bwv);
+  chassis.add(busWheel);
+  var col = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.5, 8), dark); col.rotation.x = -1.0; col.position.set(-0.72, 1.72, 4.22); chassis.add(col);
+  var driverSeat = new T.Group(); driverSeat.position.set(-0.72, 0.58, 3.45);
+  var dsBase = new T.Mesh(new T.BoxGeometry(0.62, 0.14, 0.56), seatFrame); dsBase.position.y = 0.36; driverSeat.add(dsBase);
+  var dsBack = new T.Mesh(new T.BoxGeometry(0.62, 0.78, 0.14), seatA); dsBack.position.set(0, 0.78, -0.27); dsBack.rotation.x = -0.12; driverSeat.add(dsBack);
+  var dsHead = new T.Mesh(new T.BoxGeometry(0.4, 0.24, 0.13), seatB); dsHead.position.set(0, 1.23, -0.33); driverSeat.add(dsHead);
+  var dsStand = new T.Mesh(new T.BoxGeometry(0.34, 0.3, 0.34), dark); dsStand.position.y = 0.14; driverSeat.add(dsStand);
+  chassis.add(driverSeat);
+  // 投币/刷卡机
+  var fareBox = new T.Mesh(new T.BoxGeometry(0.3, 0.72, 0.3), dark); fareBox.position.set(0.55, 1.05, 3.72); chassis.add(fareBox);
+  var fareLed = new T.Mesh(new T.BoxGeometry(0.22, 0.12, 0.02), new T.MeshBasicMaterial({ color: 0x49ff9a })); fareLed.position.set(0.55, 1.32, 3.86); chassis.add(fareLed);
+  // 乘客座椅（每排两侧双人座，右侧避开车门）
+  var rowsZ = [2.75, 1.95, 1.15, 0.35, -0.45, -1.25, -2.05, -2.85, -3.65];
+  rowsZ.forEach(function (rz, ri) {
+    for (var side = -1; side <= 1; side += 2) {
+      if (side === -1 && (Math.abs(rz - 3.75) < 0.9 || Math.abs(rz + 1.65) < 0.95)) continue;
+      var bx = side * 0.75;
+      var base = new T.Mesh(new T.BoxGeometry(0.86, 0.12, 0.5), ri % 2 ? seatA : seatB); base.position.set(bx, 0.98, rz); chassis.add(base);
+      var back = new T.Mesh(new T.BoxGeometry(0.86, 0.58, 0.12), ri % 2 ? seatA : seatB); back.position.set(bx, 1.28, rz - 0.3); back.rotation.x = -0.15; chassis.add(back);
+      var top = new T.Mesh(new T.BoxGeometry(0.86, 0.07, 0.07), new T.MeshStandardMaterial({ color: 0xffc94a, roughness: 0.7 })); top.position.set(bx, 1.57, rz - 0.34); chassis.add(top);
+      var frame = new T.Mesh(new T.BoxGeometry(0.1, 0.42, 0.1), seatFrame); frame.position.set(bx + side * 0.32, 0.77, rz - 0.1); chassis.add(frame);
+    }
+  });
+  // 扶手杆与吊环
+  var poleGeo = new T.CylinderGeometry(0.028, 0.028, 2.2, 8);
+  var poleXs = [-0.36, 0.36];
+  [3.05, 1.7, 0.35, -1.0, -2.4, -3.9].forEach(function (pz) {
+    for (var pi2 = 0; pi2 < poleXs.length; pi2++) {
+      var pole = new T.Mesh(poleGeo, chromeMat); pole.position.set(poleXs[pi2], 1.66, pz); chassis.add(pole);
+      var btn = new T.Mesh(new T.BoxGeometry(0.07, 0.18, 0.07), new T.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb61f, emissiveIntensity: 0.5 })); btn.position.set(poleXs[pi2], 1.25, pz + 0.05); chassis.add(btn);
+    }
+  });
+  for (var hr2 = -1; hr2 <= 1; hr2 += 2) {
+    var rail = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 8.4), chromeMat); rail.position.set(hr2 * 0.36, 2.68, -0.2); chassis.add(rail);
+    for (var ringZ = -4.0; ringZ <= 3.8; ringZ += 1.2) {
+      var ring = new T.Mesh(new T.TorusGeometry(0.09, 0.018, 6, 12), chromeMat); ring.position.set(hr2 * 0.36, 2.52, ringZ); ring.rotation.y = Math.PI / 2; chassis.add(ring);
+    }
+  }
+  // 内壁装饰/广告牌
+  for (var ad = -1; ad <= 1; ad += 2) {
+    var adBoard = new T.Mesh(new T.PlaneGeometry(1.5, 0.6), new T.MeshBasicMaterial({ color: ad > 0 ? 0x2a88c8 : 0xff5a9a }));
+    adBoard.position.set(ad * 1.19, 1.9, -2.6); adBoard.rotation.y = ad > 0 ? -Math.PI / 2 : Math.PI / 2; chassis.add(adBoard);
+  }
+  // 车底投影光圈（默认不可见）
+  var glow = new T.Mesh(new T.PlaneGeometry(10.5, 3.2), new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.045; glow.visible = false;
+  try { mergeChassisByMaterial(chassis); } catch (e) {}
+  chassis.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  return { group: g, chassis: chassis, body: lower, cabin: wsGlass, bodyMat: paint, glow: glow, wheels: wheels, headMat: headMat, tailMat: tailMat, headGlows: headGlows, tailGlows: tailGlows, spec: spec, interior: true };
+}
+
+/* 摩托车/单车网格（两轮，无车厢） */
+function buildBikeMesh(colorHex, styleName) {
+  var spec = CAR_SPECS[styleName] || CAR_SPECS.moto;
+  var g = new T.Group(), chassis = new T.Group(); g.add(chassis);
+  var paint = new T.MeshStandardMaterial({ color: colorHex, metalness: 0.6, roughness: 0.32, envMapIntensity: 1.1 });
+  var isBike = styleName === 'bike';
+  var wheelR = spec.bikeR;
+  var bTireMat = new T.MeshStandardMaterial({ color: 0x0b0c11, roughness: 0.9 });
+  var bTireGeo = new T.CylinderGeometry(wheelR, wheelR, isBike ? 0.08 : 0.14, 18, 1); bTireGeo.rotateZ(Math.PI / 2);
+  var wheels = [];
+  function addBWheel(z, front) {
+    var pivot = new T.Group(); pivot.position.set(0, wheelR, z); g.add(pivot);
+    var spin = new T.Group(); pivot.add(spin);
+    var tire = new T.Mesh(bTireGeo, bTireMat); tire.castShadow = true; spin.add(tire);
+    var rim = new T.Mesh(new T.CylinderGeometry(wheelR * 0.55, wheelR * 0.55, isBike ? 0.085 : 0.15, 12), rimMat); rim.rotation.z = Math.PI / 2; spin.add(rim);
+    wheels.push({ pivot: pivot, spin: spin, front: front });
+  }
+  addBWheel(spec.axF, true); addBWheel(-spec.axR, false);
+  var bodyLen = isBike ? 1.25 : 1.35;
+  var frame = new T.Mesh(new T.BoxGeometry(0.2, isBike ? 0.07 : 0.22, bodyLen), paint);
+  frame.position.set(0, isBike ? 0.7 : 0.78, 0); chassis.add(frame);
+  if (!isBike) {
+    var tank = new T.Mesh(new T.BoxGeometry(0.42, 0.34, 0.68), paint); tank.position.set(0, 0.94, 0.18); chassis.add(tank);
+    var seat = new T.Mesh(new T.BoxGeometry(0.4, 0.12, 0.68), carTrimMat); seat.position.set(0, 1.08, -0.42); chassis.add(seat);
+    var rider = new T.Group(); rider.position.set(0, 1.05, -0.18);
+    var torso = new T.Mesh(new T.BoxGeometry(0.42, 0.66, 0.32), new T.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.8 })); torso.position.y = 0.33; rider.add(torso);
+    var helmet = new T.Mesh(new T.SphereGeometry(0.2, 12, 10), paint); helmet.position.y = 0.82; rider.add(helmet);
+    chassis.add(rider);
+  } else {
+    var stem = new T.Mesh(new T.BoxGeometry(0.06, 0.68, 0.06), paint); stem.position.set(0, 0.98, spec.axF - 0.06); stem.rotation.x = -0.25; chassis.add(stem);
+    var bar = new T.Mesh(new T.BoxGeometry(0.56, 0.04, 0.05), carTrimMat); bar.position.set(0, 1.28, spec.axF - 0.14); chassis.add(bar);
+  }
+  var headMat = headLampMat.clone();
+  var tailMat = new T.MeshStandardMaterial({ color: 0x35000c, emissive: 0xff1f4d, emissiveIntensity: 1.5, roughness: 0.25 });
+  var headGlows = [], tailGlows = [];
+  var hl = new T.Mesh(new T.SphereGeometry(isBike ? 0.06 : 0.1, 8, 6), headMat);
+  hl.position.set(0, spec.headY, spec.frontZ + 0.02); chassis.add(hl);
+  var hg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff2d2, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }));
+  hg.scale.set(0.8, 0.5, 1); hg.position.set(0, spec.headY, spec.frontZ + 0.1); chassis.add(hg); headGlows.push(hg);
+  var tl = new T.Mesh(new T.BoxGeometry(0.2, 0.07, 0.05), tailMat); tl.position.set(0, spec.tailY, spec.rearZ - 0.01); chassis.add(tl);
+  var tg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff2d55, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false }));
+  tg.scale.set(0.5, 0.4, 1); tg.position.set(0, spec.tailY, spec.rearZ - 0.08); chassis.add(tg); tailGlows.push(tg);
+  var glow = new T.Mesh(new T.PlaneGeometry(spec.frontZ - spec.rearZ + 0.5, spec.width + 0.4), new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.045;
+  chassis.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  return { group: g, chassis: chassis, body: frame, cabin: frame, bodyMat: paint, glow: glow, wheels: wheels, headMat: headMat, tailMat: tailMat, headGlows: headGlows, tailGlows: tailGlows, spec: spec };
+}
+
 function createCar(x, z, yaw, colorHex, name, mode, style) {
-  var styles = ['coupe', 'sedan', 'van', 'sedan', 'coupe', 'sedan'];
+  var styles = ['coupe', 'sedan', 'van', 'sedan', 'coupe', 'sedan', 'hatch', 'suv', 'pickup', 'taxi', 'sport', 'muscle', 'hatch', 'offroad'];
   var styleName = style || styles[Math.floor(Math.random() * styles.length)];
-  var m = buildCarMesh(colorHex, styleName);
+  var m = styleName === 'bus' ? buildBusMesh(colorHex, name) : ((styleName === 'moto' || styleName === 'bike') ? buildBikeMesh(colorHex, styleName) : buildCarMesh(colorHex, styleName));
+  var phys = CAR_PHYS[styleName] || CAR_PHYS.sedan;
+  var fuelMax = phys.tank || 0;
   var c = {
     group: m.group, chassis: m.chassis, body: m.body, bodyMat: m.bodyMat, glow: m.glow,
     wheels: m.wheels, headMat: m.headMat, tailMat: m.tailMat, headGlows: m.headGlows, tailGlows: m.tailGlows, spec: m.spec,
+    phys: phys, isBike: styleName === 'moto' || styleName === 'bike', fuelType: phys.fuelType,
+    fuel: fuelMax > 0 ? fuelMax * (mode === 'player' ? 0.85 : (0.55 + Math.random() * 0.45)) : 0, fuelMax: fuelMax,
+    damage: { engine: 0, tires: 0, trans: 0 }, _emptyToastT: 0, _reFuelT: 0, _refuelStation: null, _lowFuelWarned: false,
     name: name, color: colorHex, styleName: styleName, x: x, z: z, yaw: yaw, speed: 0, vx: 0, vz: 0,
     steer: 0, wheelRot: 0, roll: 0, pitch: 0, slip: 0, braking: false,
     health: 100, mode: mode || 'parked', ai: null, hitCd: 0, flashT: 0, smokeT: 0
@@ -1036,34 +1478,22 @@ function createCar(x, z, yaw, colorHex, name, mode, style) {
 }
 
 /* 初始车辆：任务车 + 停放车 + 车流 */
-var missionCar = createCar(26, -104, 0, 0xffe14a, '琥珀 GT', 'parked', 'coupe');
+var missionCar = createCar(26, -104, 7.8, 0xffe14a, '金湾 GT', 'parked', 'coupe');
+// 路边停车：贴外侧路缘，避免占道与建筑/站台穿模
 for (var pc = 0; pc < 14; pc++) {
   var prx, prz, pyaw;
   if (pc % 2 === 0) {
-    prx = ROADS[2 + Math.floor(srand() * 12)] + (srand() < 0.5 ? 5.6 : -5.6);
-    prz = landZ(-360, 360); pyaw = prx > 0 ? 0 : Math.PI;
-    if (Math.abs(prx - 26) < 7 && Math.abs(prz + 104) < 10) prz += 30;
+    var prd = ROADS[2 + Math.floor(srand() * 12)];
+    prx = prd + (srand() < 0.5 ? 13.2 : -13.2);
+    prz = landZ(-348, 348); pyaw = prx > prd ? 0 : Math.PI;
+    if (Math.abs(prx - 26) < 8 && Math.abs(prz + 104) < 11) prz += 30;
   } else {
-    prz = landRoad() + (srand() < 0.5 ? 5.6 : -5.6);
-    prx = sr(-360, 360); pyaw = Math.PI / 2;
-    if (Math.abs(prz + 104) < 7 && Math.abs(prx - 26) < 12) prx += 30;
+    var przd = landRoad();
+    prz = przd + (srand() < 0.5 ? 13.2 : -13.2);
+    prx = sr(-348, 348); pyaw = Math.PI / 2;
+    if (Math.abs(prz + 104) < 8 && Math.abs(prx - 26) < 13) prx += 30;
   }
   createCar(prx, prz, pyaw, carColors[Math.floor(srand() * carColors.length)], carNames[Math.floor(srand() * carNames.length)], 'parked');
-}
-for (var tc = 0; tc < 12; tc++) {
-  var axis = srand() < 0.5 ? 'z' : 'x';
-  var road = axis === 'z' ? (srand() < 0.5 ? -BRIDGE_X : BRIDGE_X) : landRoad();
-  var dir = srand() < 0.5 ? 1 : -1;
-  var cx, cz, cyaw, lane;
-  if (axis === 'z') {
-    lane = road + (dir > 0 ? -3.6 : 3.6);
-    cx = lane; cz = sr(-380, 380); cyaw = dir > 0 ? 0 : Math.PI;
-  } else {
-    lane = road + (dir > 0 ? 3.6 : -3.6);
-    cz = lane; cx = sr(-380, 380); cyaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-  }
-  var tcar = createCar(cx, cz, cyaw, carColors[Math.floor(srand() * carColors.length)], carNames[Math.floor(srand() * carNames.length)], 'traffic');
-  tcar.ai = { axis: axis, dir: dir, speed: sr(7, 11.5), lane: lane };
 }
 
 /* ---------------- 拾取物 ---------------- */
@@ -1153,7 +1583,8 @@ function spawnPed() {
   scene.add(h.group);
   var p = {
     kind: 'ped', group: h.group, human: h, pos: new T.Vector3(res.x, GROUND_Y, res.z),
-    home: { x: res.x, z: res.z }, yaw: rand(0, TAU), dir: rand(0, TAU), t: rand(1, 3), flee: 0, dead: false, deadT: 0, speed: rand(1.0, 1.7)
+    home: { x: res.x, z: res.z }, blockX: bx, blockZ: bz, yaw: rand(0, TAU), dir: rand(0, TAU), t: rand(1, 3), flee: 0, dead: false, deadT: 0, speed: rand(1.0, 1.7),
+    cross: null, crossT: rand(2, 6), mode: 'walk'
   };
   h.group.userData.entity = { kind: 'ped', ref: p };
   h.group.rotation.y = p.yaw;
@@ -1193,7 +1624,7 @@ function updateRagdollBody(b, grp, dt) {
     h.kneeL.rotation.x = 0.65; h.kneeR.rotation.x = 0.4;
   }
 }
-function killPed(p, byCar, vx, vz) {
+function killPed(p, byCar, vx, vz, byPlayer) {
   if (p.dead) return;
   p.dead = true; p.deadT = 0;
   var px0 = player.inCar ? player.inCar.x : player.pos.x;
@@ -1210,8 +1641,10 @@ function killPed(p, byCar, vx, vz) {
     p.human.elbowL.rotation.x = 0.8; p.human.elbowR.rotation.x = 0.6;
   }
   var idx = shootables.indexOf(p.group); if (idx >= 0) shootables.splice(idx, 1);
-  addWanted(byCar ? 1 : 2, true);
-  toast(byCar ? '撞倒行人！通缉上升' : '民众目击凶案！通缉上升', 1500);
+  if (byPlayer !== false) {
+    addWanted(byCar ? 1 : 2, true);
+    toast(byCar ? '撞倒行人！通缉上升' : '民众目击凶案！通缉上升', 1500);
+  }
 }
 
 function updatePeds(dt, playing) {
@@ -1223,30 +1656,65 @@ function updatePeds(dt, playing) {
       if (p.deadT > 6) {
         scene.remove(p.group);
         var idx = shootables.indexOf(p.group); if (idx >= 0) shootables.splice(idx, 1);
+        if (typeof TRANSIT !== 'undefined' && TRANSIT.onPedRemoved) TRANSIT.onPedRemoved(p);
         peds.splice(i, 1);
       }
       continue;
     }
+    if (p.mode === 'seated') continue;
+    if (p.mode === 'bus_wait' || p.mode === 'boarding') {
+      if (typeof TRANSIT !== 'undefined' && TRANSIT.updateWaitingPed) { TRANSIT.updateWaitingPed(p, dt, playing); continue; }
+    }
     var moving = false, spd = p.speed;
     if (playing && p.flee > 0) {
-      p.flee -= dt;
+      p.flee -= dt; p.cross = null;
       var ax = (player.inCar ? player.inCar.x : player.pos.x) - p.pos.x;
       var az = (player.inCar ? player.inCar.z : player.pos.z) - p.pos.z;
       p.dir = Math.atan2(-ax, -az) + Math.sin(performance.now() * 0.006 + i) * 0.4;
-      spd = 4.2;
-      moving = true;
+      spd = 4.2; moving = true;
     } else if (playing && player.inCar && Math.abs(player.inCar.speed) > 5) {
       var ddx = p.pos.x - player.inCar.x, ddz = p.pos.z - player.inCar.z;
-      if (ddx * ddx + ddz * ddz < 16) { p.flee = 3; }
+      if (ddx * ddx + ddz * ddz < 16) { p.flee = 3; p.cross = null; }
     }
-    if (!p.flee) {
+    if (!p.flee && p.cross) {
+      var cand = p.cross;
+      p.dir = Math.atan2((p.crossTarget ? p.crossTarget.x : cand.endX) - p.pos.x, (p.crossTarget ? p.crossTarget.z : cand.endZ) - p.pos.z);
+      if (!playing || TRAFFIC.pedCrossAllowed(p, cand)) {
+        spd = 2.15; moving = true;
+      } else { spd = 0; }
+      var ex = p.crossTarget ? p.crossTarget.x : cand.endX, ez = p.crossTarget ? p.crossTarget.z : cand.endZ;
+      if (Math.hypot(ex - p.pos.x, ez - p.pos.z) < 0.75) {
+        p.home.x = ex; p.home.z = ez;
+        p.blockX = cand.blockX; p.blockZ = cand.blockZ;
+        p.corner = cand.corner;
+        p.cross = null; p.crossT = rand(2.5, 7);
+        p.t = rand(1, 2.5);
+      }
+    } else if (!p.flee) {
       p.t -= dt;
       if (p.t <= 0) { p.t = rand(1.6, 4.5); p.dir = p.yaw + rand(-1.3, 1.3); }
+      p.crossT -= dt;
+      if (p.crossT <= 0 && playing && p.blockX !== undefined) {
+        p.crossT = rand(3, 8);
+        var dxb = p.pos.x - p.blockX, dzb = p.pos.z - p.blockZ;
+        if (Math.max(Math.abs(dxb), Math.abs(dzb)) > 15.4) {
+          var sx = dxb >= 0 ? 1 : -1, sz = dzb >= 0 ? 1 : -1;
+          var corner = (sx > 0 && sz < 0) ? 1 : (sx > 0 && sz > 0) ? 2 : (sx < 0 && sz > 0) ? 3 : 0;
+          var cands = TRAFFIC.crossCandidatesAt(p.blockX, p.blockZ, corner);
+          if (cands.length) {
+            p.cross = cands[Math.floor(Math.random() * cands.length)];
+            p.crossTarget = { x: p.cross.endX, z: p.cross.endZ };
+            p.dir = Math.atan2(p.cross.crossX - p.pos.x, p.cross.crossZ - p.pos.z);
+          }
+        }
+      }
     }
     var nx = p.pos.x + Math.sin(p.dir) * spd * dt;
     var nz = p.pos.z + Math.cos(p.dir) * spd * dt;
-    var hx = nx - p.home.x, hz = nz - p.home.z;
-    if (hx * hx + hz * hz > 17 * 17) { p.dir = Math.atan2(p.home.x - p.pos.x, p.home.z - p.pos.z); }
+    if (!p.cross) {
+      var hx = nx - p.home.x, hz = nz - p.home.z;
+      if (hx * hx + hz * hz > 17 * 17) { p.dir = Math.atan2(p.home.x - p.pos.x, p.home.z - p.pos.z); }
+    }
     var res = resolveCircle(nx, nz, 0.5);
     moving = moving || Math.abs(res.x - p.pos.x) + Math.abs(res.z - p.pos.z) > 0.001;
     p.pos.x = res.x; p.pos.z = res.z;
@@ -1254,7 +1722,6 @@ function updatePeds(dt, playing) {
     p.group.position.set(p.pos.x, GROUND_Y, p.pos.z);
     p.group.rotation.y = p.yaw;
     animHuman(p.human, moving, dt, 7);
-    // 被车撞
     if (playing && player.inCar && Math.hypot(player.inCar.vx || 0, player.inCar.vz || 0) > 4.5) {
       if (carCoversPoint(player.inCar, p.pos.x, p.pos.z, 0.3)) killPed(p, true, (player.inCar.vx || 0) * 0.8, (player.inCar.vz || 0) * 0.8);
     }
@@ -1493,6 +1960,11 @@ function sfxHurt() { sfxTone(150, 0.18, 'sawtooth', 0.18, 60); }
 function sfxClick() { sfxTone(420, 0.04, 'square', 0.05, 300); }
 function sfxReload() { sfxTone(300, 0.06, 'square', 0.06); sfxTone(240, 0.06, 'square', 0.06, null, audio.ctx ? audio.ctx.currentTime + 0.12 : 0); }
 function sfxExplosion() { sfxNoise(0.75, 0.5, 420); sfxTone(70, 0.6, 'sawtooth', 0.3, 28); }
+function sfxHorn(dur) {
+  if (!audio.ctx || audio.muted) return;
+  sfxTone(392, dur || 0.22, 'square', 0.07);
+  sfxTone(494, dur || 0.22, 'square', 0.055);
+}
 function sfxEnter() { sfxTone(340, 0.06, 'sine', 0.08); sfxTone(460, 0.08, 'sine', 0.08, null, audio.ctx ? audio.ctx.currentTime + 0.06 : 0); }
 
 setInterval(function () {
@@ -1509,13 +1981,14 @@ setInterval(function () {
 var input = {
   keys: {}, joy: { x: 0, y: 0 }, joyId: null,
   firing: false, fireEdge: false, aimMouse: false, aimTouch: false, sprintTouch: false,
-  jumpEdge: false, handbrake: false, aiming: false, moveX: 0, moveY: 0,
+  jumpEdge: false, handbrake: false, aiming: false, moveX: 0, moveY: 0, hornEdge: false,
   lookId: null, lookX: 0, lookY: 0,
   drive: { fwd: false, back: false, left: false, right: false }
 };
 var state = 'menu';
 var clock = new T.Clock();
 var gameMinutes = 22 * 60;
+var trafficClock = 0;
 var wanted = 0, wantedTimer = 0, crimeCd = 0, hurtT = 0, shakeT = 0;
 var allDone = false, missionIndex = 0, missionGap = 0.8, curMission = null;
 var markerOn = false, markerPos = { x: 0, z: 0 }, markerGroup = null, markerMats = [];
@@ -1575,14 +2048,32 @@ function fmtTime(min) {
   var h = Math.floor(m / 60), mm = Math.floor(m % 60);
   return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
 }
-function areaName(x, z) {
-  if (Math.abs(z) < SEA_HALF + 2) return Math.abs(Math.abs(x) - BRIDGE_X) < BRIDGE_HALF ? '镜潮大桥' : '镜潮海峡';
-  if (z < 0) {
-    if (Math.abs(x) < 78 && Math.abs(z + 104) < 60) return '银鹭岛 · 琥珀港';
-    return x > 0 ? '霓虹栈道 · 琥珀港' : '红砖台地 · 琥珀港';
+function streetAt(x, z) {
+  var best = '', bd = 17;
+  for (var i = 0; i < ROADS.length; i++) {
+    var d = Math.abs(x - ROADS[i]);
+    if (d < bd) { bd = d; best = ROAD_NAMES_X[i]; }
   }
-  if (Math.abs(x) < 78 && Math.abs(z - 104) < 60) return '长草泽 · 灰鹭城';
-  return x < 0 ? '铁潮港区 · 灰鹭城' : '长草泽 · 灰鹭城';
+  for (var j = 0; j < ROADS.length; j++) {
+    var d2 = Math.abs(z - ROADS[j]);
+    if (d2 < bd) { bd = d2; best = ROAD_NAMES_Z[j]; }
+  }
+  return best;
+}
+function areaName(x, z) {
+  if (Math.abs(z) < SEA_HALF + 2) {
+    if (Math.abs(Math.abs(x) - BRIDGE_X) < BRIDGE_HALF) return x < 0 ? '金湾大桥' : '白鸥大桥';
+    return '银镜海峡';
+  }
+  var rd = streetAt(x, z), dist;
+  if (z < 0) {
+    if (Math.abs(x) < 78 && Math.abs(z + 104) < 60) dist = '白鸥岛';
+    else dist = x > 0 ? '霓虹栈桥' : '赤陶台地';
+  } else {
+    if (Math.abs(x) < 78 && Math.abs(z - 104) < 60) dist = '苔原泽';
+    else dist = x < 0 ? '黑锚港区' : '苔原泽';
+  }
+  return rd ? rd + ' · ' + dist : dist;
 }
 
 /* ---------------- 标记光柱 ---------------- */
@@ -1612,9 +2103,9 @@ function hideMarker() { markerOn = false; markerGroup.visible = false; }
 /* ---------------- 任务 ---------------- */
 var MISSION_DEFS = [
   {
-    id: 1, title: '序章 · 抵达双岸市', reward: 250,
+    id: 1, title: '序章 · 抵达斯洛亚特市', reward: 250,
     setup: function (m) { m.step = 0; m.car = missionCar; setMarker(0, -92, 0x00f0ff); },
-    obj: function (m) { return m.step === 0 ? '前往银鹭岛广场喷泉旁的光柱' : m.step === 1 ? '到街边找到那辆黄色跑车并上车' : '驾车穿过镜潮大桥，前往南岸的黄色光柱'; },
+    obj: function (m) { return m.step === 0 ? '前往白鸥岛广场喷泉旁的光柱' : m.step === 1 ? '到街边找到那辆黄色跑车并上车' : '驾车穿过银镜大桥，前往南岸的黄色光柱'; },
     prog: function (m) {
       if (m.step === 0) { var d = Math.hypot(player.pos.x - 0, player.pos.z + 92); return '距离 ' + Math.round(d) + ' m'; }
       if (m.step === 1) return '目标车辆就在广场东侧路边';
@@ -1626,14 +2117,14 @@ var MISSION_DEFS = [
       if (m.step === 0) {
         if (Math.hypot(px - 0, pz + 92) < 3) { m.step = 1; setMarker(m.car.x, m.car.z, 0xffe14a); toast('任务更新：去开上那辆黄色跑车'); }
       } else if (m.step === 1) {
-        if (player.inCar) { m.step = 2; setMarker(130, 78, 0xffe14a); toast('任务更新：穿过镜潮大桥去南岸'); }
+        if (player.inCar) { m.step = 2; setMarker(130, 78, 0xffe14a); toast('任务更新：穿过银镜大桥去南岸'); }
       } else if (m.step === 2) {
         if (player.inCar && Math.hypot(player.inCar.x - 130, player.inCar.z - 78) < 12) missionComplete(m);
       }
     }
   },
   {
-    id: 2, title: '清理红砖台地', reward: 400,
+    id: 2, title: '清理赤陶台地', reward: 400,
     setup: function (m) { m.thugs = []; m.spawned = false; m.count = 0; setMarker(-78, -130, 0xff4d6d); },
     ensure: function (m) {
       if (m.spawned) return;
@@ -1641,8 +2132,8 @@ var MISSION_DEFS = [
       for (var i = 0; i < pts.length; i++) m.thugs.push(spawnThug(pts[i][0] + (i % 2 ? 2 : -2), pts[i][1] + (i % 3 ? 2 : -2), true));
       m.spawned = true;
     },
-    obj: function (m) { return '清理红砖台地的帮派分子（' + m.count + '/5）'; },
-    prog: function (m) { return m.spawned ? '剩余 ' + Math.max(0, 5 - m.count) + ' 名' : '前往红砖台地 · 靠近后敌人会出现'; },
+    obj: function (m) { return '清理赤陶台地的帮派分子（' + m.count + '/5）'; },
+    prog: function (m) { return m.spawned ? '剩余 ' + Math.max(0, 5 - m.count) + ' 名' : '前往赤陶台地 · 靠近后敌人会出现'; },
     update: function (m, dt) {
       if (!m.spawned) {
         var mx = player.inCar ? player.inCar.x : player.pos.x;
@@ -1658,7 +2149,7 @@ var MISSION_DEFS = [
     cleanup: function (m) { if (m.thugs) for (var i = 0; i < m.thugs.length; i++) { m.thugs[i].missionThug = false; } }
   },
   {
-    id: 3, title: '双岸快递', reward: 600,
+    id: 3, title: '斯洛亚特快递', reward: 600,
     setup: function (m) { m.cp = 0; m.t = 130; m.pts = [[26, -130], [130, 78], [-130, 78]]; setMarker(m.pts[0][0], m.pts[0][1], 0xffe14a); },
     obj: function (m) { return '驾车依次穿过 3 个检查点（' + m.cp + '/3）'; },
     prog: function (m) { return '剩余时间 ' + Math.ceil(m.t) + ' 秒' + (player.inCar ? '' : ' · 需在车内'); },
@@ -1694,7 +2185,7 @@ var MISSION_DEFS = [
       }
       m.markerIdx = 0; setMarker(pts[0][0], pts[0][1], 0xffa030);
     },
-    obj: function (m) { return '收集散布双岸街头的军火箱（' + m.count + '/4）'; },
+    obj: function (m) { return '收集散布斯洛亚特街头的军火箱（' + m.count + '/4）'; },
     prog: function (m) { return '剩余时间 ' + Math.ceil(m.t) + ' 秒'; },
     update: function (m, dt) {
       m.t -= dt;
@@ -1732,7 +2223,7 @@ var MISSION_DEFS = [
     }
   },
   {
-    id: 6, title: '终局 · 双岸狂飙', reward: 1200,
+    id: 6, title: '终局 · 斯洛亚特狂飙', reward: 1200,
     setup: function (m) { m.cp = 0; m.t = 125; m.pts = [[130, -78], [130, 78], [-130, 78], [-130, -78]]; setWantedLevel(2); setMarker(m.pts[0][0], m.pts[0][1], 0xffe14a); },
     obj: function (m) { return '在警察追捕下穿越 4 个检查点（' + m.cp + '/4）'; },
     prog: function (m) { return '剩余 ' + Math.ceil(m.t) + ' 秒 · 通缉 ' + wanted + ' 星'; },
@@ -1761,7 +2252,7 @@ function updateMissionHud() {
     ui['mission-reward'].textContent = '奖励 $' + d.reward;
   } else if (allDone) {
     ui['mission-title'].textContent = '自由模式';
-    ui['mission-obj'].textContent = '主线已通关 · 双岸市任你驰骋';
+    ui['mission-obj'].textContent = '主线已通关 · 斯洛亚特市任你驰骋';
     ui['mission-prog'].textContent = '帮派、警察、补给箱与车辆都在等你';
     ui['mission-reward'].textContent = '';
   } else {
@@ -1795,7 +2286,7 @@ function missionComplete(m) {
     missionIndex = MISSION_DEFS.length;
     allDone = true;
     missionGap = 0;
-    setTimeout(function () { toast('主线通关！双岸市进入自由模式', 3200); }, 1500);
+    setTimeout(function () { toast('主线通关！斯洛亚特市进入自由模式', 3200); }, 1500);
   } else {
     missionIndex++;
     missionGap = 3.0;
@@ -1920,7 +2411,7 @@ function respawn() {
   syncBody();
   updateHud();
   requestLock();
-  toast('在银鹭岛广场重生 · 医疗费 $200', 2000);
+  toast('在白鸥岛广场重生 · 医疗费 $200', 2000);
 }
 
 /* ---------------- 射击 / 武器 ---------------- */
@@ -2224,6 +2715,7 @@ function enterCar(c) {
 function exitCar() {
   var c = player.inCar;
   if (!c) return;
+  if (typeof TRANSIT !== 'undefined') TRANSIT.onPlayerExitVehicle(c);
   c.mode = 'parked'; c.speed = 0; c.vx = 0; c.vz = 0; c.steer = 0; c.roll = 0; c.pitch = 0; c.braking = false; c.brakeSmoke = false;
   if (headLight) headLight.visible = false;
   var fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
@@ -2254,12 +2746,15 @@ function exitCar() {
 }
 function toggleEnterCar() {
   if (state !== 'playing') return;
+  if (typeof INTERIORS !== 'undefined' && INTERIORS.handleInteract()) return;
+  if (typeof TRANSIT !== 'undefined' && TRANSIT.handleInteract()) return;
   if (player.inCar) { exitCar(); return; }
   var c = nearestCar(4.6);
   if (c) enterCar(c);
 }
 function damageCar(c, dmg) {
   if (c.mode === 'wreck' || dmg <= 0) return;
+  if (c.isBus && typeof TRANSIT !== 'undefined') TRANSIT.onBusAttacked(c, dmg);
   c.health -= dmg;
   c.flashT = 0.16;
   if (c.health > 0 && c !== player.inCar) { carTargetCar = c; carTargetT = 4.0; }
@@ -2270,6 +2765,7 @@ function damageCar(c, dmg) {
 }
 function wreckCar(c) {
   if (c.mode === 'wreck') return;
+  if (c.isBus && typeof TRANSIT !== 'undefined') TRANSIT.onBusWrecked(c);
   var wasPlayer = player.inCar === c;
   if (wasPlayer) { exitCar(); damagePlayer(45); }
   c.mode = 'wreck'; c.speed = 0;
@@ -2291,7 +2787,7 @@ function wreckCar(c) {
     // 任务车被打爆：3 秒后原地重生一辆，保证序章任务能继续
     setTimeout(function () {
       if (missionCar !== c) return;
-      var nm = createCar(26, -104, 0, 0xffe14a, '琥珀 GT', 'parked', 'coupe');
+      var nm = createCar(26, -104, 0, 0xffe14a, '金湾 GT', 'parked', 'coupe');
       missionCar = nm;
       if (curMission && curMission.def.id === 1 && curMission.step < 2) {
         curMission.car = nm;
@@ -2306,79 +2802,2421 @@ function wreckCar(c) {
     }
   }, 6000);
 }
-function spawnTrafficCarNear(x, z) {
-  var axis = Math.random() < 0.5 ? 'z' : 'x';
-  var dir = Math.random() < 0.5 ? 1 : -1;
-  var road, cx, cz, cyaw, lane;
-  if (axis === 'z') {
-    road = Math.random() < 0.5 ? -BRIDGE_X : BRIDGE_X;
-    lane = road + (dir > 0 ? -3.6 : 3.6);
-    cx = lane; cz = rand(-380, 380); cyaw = dir > 0 ? 0 : Math.PI;
-  } else {
-    road = landRoad();
-    lane = road + (dir > 0 ? 3.6 : -3.6);
-    cz = lane; cx = rand(-380, 380); cyaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+/* ===== 交通模块 ===== */
+/* ============================================================================
+   斯洛亚特市 · 交通系统
+   信号灯 / 绿波 / 行人过街 / 路网路由 / 载具调度 / 路况 / 能量站
+   ============================================================================ */
+var PED_WALK_S = 16.4;
+function pedCornerIndex(sx, sz) {
+  if (sx > 0 && sz < 0) return 1;
+  if (sx > 0 && sz > 0) return 2;
+  if (sx < 0 && sz > 0) return 3;
+  return 0;
+}
+function pedCornerPos(bx, bz, c) {
+  var sx = (c === 1 || c === 2) ? 1 : -1;
+  var sz = (c >= 2) ? 1 : -1;
+  return { x: bx + sx * PED_WALK_S, z: bz + sz * PED_WALK_S, sx: sx, sz: sz };
+}
+var TRAFFIC_STATIONS = [
+  { x: BLOCKS[9], z: BLOCKS[3], type: 'gas', name: '霜鸦加油站' },
+  { x: BLOCKS[5], z: BLOCKS[11], type: 'ev', name: '金湾充电站' }
+];
+
+var TRAFFIC = (function () {
+  var N = ROADS.length;
+  var roadIndex = {};
+  for (var ri = 0; ri < N; ri++) roadIndex[ROADS[ri]] = ri;
+  var nodes = [];
+  for (var ii = 0; ii < N; ii++) for (var jj = 0; jj < N; jj++) {
+    var nx = ROADS[ii], nz = ROADS[jj];
+    nodes.push({ id: ii * N + jj, i: ii, j: jj, x: nx, z: nz, sig: (Math.abs(nx) === 26 || Math.abs(nz) === 26), signal: null, heads: [], _state: null, lightGroup: null, queue: [] });
   }
-  var car = createCar(cx, cz, cyaw, carColors[Math.floor(Math.random() * carColors.length)], carNames[Math.floor(Math.random() * carNames.length)], 'traffic');
-  car.ai = { axis: axis, dir: dir, speed: rand(7, 11), lane: lane };
+  nodes.forEach(function (nd) {
+    if (!nd.sig) return;
+    var offset;
+    if (Math.abs(nd.x) === 26 || Math.abs(nd.x) === 78 || Math.abs(nd.x) === 130) offset = -nd.z / 11.5;
+    else offset = -nd.x / 11.5;
+    nd.signal = { cycle: 64, green: 27, yellow: 3, offset: ((offset % 64) + 64) % 64 };
+  });
+  function nodeAt(i, j) { if (i < 0 || j < 0 || i >= N || j >= N) return null; return nodes[i * N + j]; }
+  function nodeByCoord(x, z) { var i = roadIndex[x], j = roadIndex[z]; if (i === undefined || j === undefined) return null; return nodes[i * N + j]; }
+  function edgeAllowed(a, b) {
+    if ((a.j === 7 && b.j === 8) || (a.j === 8 && b.j === 7)) {
+      return (a.i === roadIndex[BRIDGE_X] || a.i === roadIndex[-BRIDGE_X]) && a.i === b.i;
+    }
+    return true;
+  }
+  function neighbors(nd) {
+    if (nd._nbr) return nd._nbr;
+    var arr = [];
+    if (nd.i > 0) { var a = nodeAt(nd.i - 1, nd.j); if (a && edgeAllowed(nd, a)) arr.push(a); }
+    if (nd.i < N - 1) { var b = nodeAt(nd.i + 1, nd.j); if (b && edgeAllowed(nd, b)) arr.push(b); }
+    if (nd.j > 0) { var c = nodeAt(nd.i, nd.j - 1); if (c && edgeAllowed(nd, c)) arr.push(c); }
+    if (nd.j < N - 1) { var d = nodeAt(nd.i, nd.j + 1); if (d && edgeAllowed(nd, d)) arr.push(d); }
+    nd._nbr = arr; return arr;
+  }
+  function edgeKey(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+  function speedLimitFor(a, b) {
+    var fixed = (a.x === b.x) ? a.x : a.z;
+    var av = Math.abs(fixed);
+    if (av === 26 || av === 78) return 13;
+    if (av === 130) return 15;
+    return 10.5;
+  }
+  function signalPhase(nd, t) {
+    if (!nd || !nd.sig) return null;
+    var s = nd.signal, cyc = 64, g = 27, y = 3;
+    var local = ((t + s.offset) % cyc + cyc) % cyc;
+    if (nd._holdAxis && t < nd._holdUntil) {
+      if (nd._holdAxis === 'ns' && local >= 24) local = 26.95;
+      else if (nd._holdAxis === 'ew' && local >= 56) local = 58.95;
+    }
+    var o = { local: local, ns: 'red', ew: 'red', nsLeft: 0, ewLeft: 0 };
+    if (local < g) { o.ns = 'green'; o.nsLeft = g - local; }
+    else if (local < g + y) { o.ns = 'yellow'; o.nsLeft = g + y - local; }
+    else if (local < 32) { o.ns = 'red'; o.nsLeft = 32 - local; }
+    else if (local < 32 + g) { o.ns = 'red'; o.nsLeft = 64 - local + 32; o.ew = 'green'; o.ewLeft = 32 + g - local; }
+    else if (local < 32 + g + y) { o.ns = 'red'; o.nsLeft = 64 - local + 32; o.ew = 'yellow'; o.ewLeft = 32 + g + y - local; }
+    else { o.ns = 'red'; o.nsLeft = 32 - (local - 64); o.ew = 'red'; o.ewLeft = 64 - local + 32; }
+    if (local >= 32 && local < 64 && o.nsLeft < 0) o.nsLeft = 32 - (local - 64);
+    return o;
+  }
+  function axisState(nd, axis, t) {
+    var p = signalPhase(nd, t);
+    if (!p) return { state: 'none', left: 0 };
+    return axis === 'ns' ? { state: p.ns, left: p.nsLeft } : { state: p.ew, left: p.ewLeft };
+  }
+  function requestPriority(nd, axis, t) {
+    if (!nd || !nd.sig) return false;
+    var p = signalPhase(nd, t);
+    if (!p) return false;
+    var st = axis === 'ns' ? p.ns : p.ew;
+    var left = axis === 'ns' ? p.nsLeft : p.ewLeft;
+    if (st === 'green' && left > 0.5 && left < 3.2) {
+      nd._holdAxis = axis; nd._holdUntil = t + 3.2;
+      return true;
+    }
+    return false;
+  }
+
+  /* 路况/事故/拥堵 */
+  var hazards = [], congestion = {}, trafficTime = 0, started = false;
+  function segDistSq(px, pz, ax, az, bx, bz) {
+    var vx = bx - ax, vz = bz - az, wx = px - ax, wz = pz - az;
+    var l2 = vx * vx + vz * vz; var t = l2 > 0 ? (wx * vx + wz * vz) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var qx = ax + vx * t, qz = az + vz * t;
+    return (px - qx) * (px - qx) + (pz - qz) * (pz - qz);
+  }
+  function addHazard(x, z, radius, penalty, seconds) {
+    for (var i = 0; i < hazards.length; i++) {
+      if (hazards[i].until > trafficTime && Math.hypot(hazards[i].x - x, hazards[i].z - z) < 10) {
+        hazards[i].until = Math.max(hazards[i].until, trafficTime + seconds);
+        return;
+      }
+    }
+    hazards.push({ x: x, z: z, r: radius || 14, penalty: penalty || 4, until: trafficTime + (seconds || 20) });
+    if (hazards.length > 32) hazards.shift();
+  }
+  function pruneHazards() { for (var i = hazards.length - 1; i >= 0; i--) if (hazards[i].until <= trafficTime) hazards.splice(i, 1); }
+  function updateCongestion() {
+    var cg = {};
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (c.mode !== 'traffic' || !c.ai || c.ai.fromId === undefined || c.ai.mode === 'turn') continue;
+      if (Math.abs(c.speed) < 2.2) { var k = edgeKey(c.ai.fromId, c.ai.toId); cg[k] = (cg[k] || 0) + 1; }
+    }
+    congestion = cg;
+  }
+  function edgeCost(a, b) {
+    var cost = 52 / (speedLimitFor(a, b) * 0.86);
+    if (b.sig) cost += 2.2;
+    var k = edgeKey(a.id, b.id), cg = congestion[k] || 0;
+    if (cg >= 2) cost += (cg - 1) * 1.6;
+    for (var i = 0; i < hazards.length; i++) {
+      var h = hazards[i]; if (h.until <= trafficTime) continue;
+      if (segDistSq(h.x, h.z, a.x, a.z, b.x, b.z) < h.r * h.r) cost += h.penalty;
+    }
+    return cost;
+  }
+  function dijkstra(startId, destId, avoidFirstId) {
+    var n = nodes.length, dist = new Float32Array(n), prev = new Int16Array(n), done = new Uint8Array(n);
+    for (var i = 0; i < n; i++) { dist[i] = 1e9; prev[i] = -1; }
+    dist[startId] = 0;
+    for (var it = 0; it < n; it++) {
+      var u = -1, best = 1e9;
+      for (var k = 0; k < n; k++) if (!done[k] && dist[k] < best) { best = dist[k]; u = k; }
+      if (u < 0 || u === destId) break;
+      done[u] = 1;
+      var arr = neighbors(nodes[u]);
+      for (var j = 0; j < arr.length; j++) {
+        var v = arr[j];
+        if (u === startId && v.id === avoidFirstId) continue;
+        var nd = dist[u] + edgeCost(nodes[u], v);
+        if (nd < dist[v.id]) { dist[v.id] = nd; prev[v.id] = u; }
+      }
+    }
+    if (prev[destId] < 0 && destId !== startId) return [];
+    var path = [destId], cur = destId, guard = 0;
+    while (cur !== startId && guard++ < 400) { cur = prev[cur]; if (cur < 0) return []; path.unshift(cur); }
+    return path;
+  }
+  function pickDest(startId) {
+    var s = nodes[startId], id = startId, tries = 0;
+    while (tries++ < 30) {
+      var cand = Math.floor(Math.random() * nodes.length);
+      if (cand === startId) continue;
+      var d = Math.hypot(nodes[cand].x - s.x, nodes[cand].z - s.z);
+      if (d > 150) { id = cand; break; }
+    }
+    return id;
+  }
+  function turnKind(dx, dz, ox, oz) {
+    var dot = dx * ox + dz * oz;
+    if (dot > 0.5) return 0;
+    var rx = -dz, rz = dx; // right vector
+    if (ox * rx + oz * rz > 0.5) return 1;
+    return -1;
+  }
+
+  /* 车辆 AI */
+  function attach(c, fromId, toId, s, opt) {
+    opt = opt || {};
+    var a = nodes[fromId], b = nodes[toId];
+    if (!a || !b) return false;
+    var dx = b.x - a.x, dz = b.z - a.z;
+    dx = dx > 0 ? 1 : (dx < 0 ? -1 : 0); dz = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+    if ((dx === 0 && dz === 0) || (dx !== 0 && dz !== 0)) return false;
+    var rx = -dz, rz = dx;
+    var dest = pickDest(toId);
+    var path = dijkstra(toId, dest, fromId);
+    if (!path.length || path.length < 2) { dest = pickDest(toId); path = dijkstra(toId, dest, fromId); }
+    var persona = opt.persona || {
+      aggr: Math.random(), patience: 0.45 + Math.random() * 0.55,
+      distracted: Math.random() < 0.10, speedMul: 0.84 + Math.random() * 0.24,
+      accelMul: 0.8 + Math.random() * 0.35, brakeMul: 0.85 + Math.random() * 0.3, horn: Math.random() < 0.45
+    };
+    if (c.styleName === 'bike') persona.speedMul *= 0.3;
+    else if (c.styleName === 'truck' || c.styleName === 'bus') persona.speedMul *= 0.82;
+    else if (c.isBike) persona.speedMul *= 0.95;
+    c.ai = {
+      fromId: fromId, toId: toId, dx: dx, dz: dz, rx: rx, rz: rz, s: s, off: (opt.off != null ? opt.off : [2, 6, 10][Math.floor(Math.random() * 3)]), mode: 'lane', route: (path.length > 1 ? path.slice(1) : []),
+      dest: dest, committed: false, stopArr: null, redWait: 0, lastRouteT: trafficTime, hornCd: 0, stuckT: 0, lastBumpT: -99,
+      persona: persona, turn: null
+    };
+    c.mode = 'traffic';
+    setOnEdge(c);
+    return true;
+  }
+  function setOnEdge(c) {
+    var ai = c.ai; if (!ai) return;
+    var a = nodes[ai.fromId];
+    c.x = a.x + ai.dx * ai.s + ai.rx * ai.off;
+    c.z = a.z + ai.dz * ai.s + ai.rz * ai.off;
+    c.yaw = Math.atan2(ai.dx, ai.dz);
+  }
+  function ensureNextEdge(c) {
+    var ai = c.ai;
+    if (!ai) return null;
+    if (!ai.route.length) {
+      var dest = pickDest(ai.toId);
+      if (dest === ai.toId) dest = (ai.toId + 7) % nodes.length;
+      var path = dijkstra(ai.toId, dest, ai.fromId);
+      if (path.length < 2) {
+        var nbs = neighbors(nodes[ai.toId]), pick = null;
+        for (var i = 0; i < nbs.length; i++) if (nbs[i].id !== ai.fromId) { pick = nbs[i]; break; }
+        if (!pick) pick = nbs[0];
+        if (!pick) return null;
+        path = [ai.toId, pick.id];
+      }
+      ai.dest = dest; ai.route = path.slice(1); ai.lastRouteT = trafficTime;
+    }
+    return nodes[ai.route[0]];
+  }
+  function maybeReroute(c) {
+    var ai = c.ai; if (!ai || ai.mode === 'turn') return;
+    if (trafficTime - ai.lastRouteT < 5 + (c.id || 0)) return;
+    ai.lastRouteT = trafficTime;
+    if (ai.s > 25) return;
+    if (!ai.dest || ai.dest === ai.toId) return;
+    var path = dijkstra(ai.toId, ai.dest, ai.fromId);
+    if (path.length >= 2) ai.route = path.slice(1);
+  }
+  function intersectionClear(c, nd) {
+    for (var i = 0; i < cars.length; i++) {
+      var o = cars[i]; if (o === c) continue;
+      if (o.mode === 'wreck' || o.mode === 'player' || o.mode === 'traffic' || o.mode === 'parked') {
+        var dx = o.x - nd.x, dz = o.z - nd.z;
+        if (dx * dx + dz * dz < 21.5 * 21.5) {
+          if (o.mode === 'parked' && o.ai === null && Math.abs(o.x - nd.x) > 11 && Math.abs(o.z - nd.z) > 11) continue;
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  function pedNearIntersection(nd, r) {
+    if (typeof peds === 'undefined') return false;
+    for (var i = 0; i < peds.length; i++) {
+      var p = peds[i]; if (p.dead) continue;
+      var dx = p.pos.x - nd.x, dz = p.pos.z - nd.z;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  }
+  function pushQueue(nd, c) {
+    var q = [];
+    for (var i = 0; i < nd.queue.length; i++) {
+      var id = nd.queue[i], o = null;
+      for (var k = 0; k < cars.length; k++) if (cars[k].__tid === id) { o = cars[k]; break; }
+      if (o && o.mode === 'traffic' && o.ai && o.ai.toId === nd.id && !o.ai.committed) q.push(id);
+    }
+    if (c && q.indexOf(c.__tid) < 0) q.push(c.__tid);
+    nd.queue = q;
+  }
+  function queueHead(nd) {
+    var q = nd.queue, head = null;
+    for (var i = 0; i < q.length; i++) {
+      var o = null;
+      for (var k = 0; k < cars.length; k++) if (cars[k].__tid === q[i]) { o = cars[k]; break; }
+      if (!o) continue;
+      if (!o.ai || o.ai.toId !== nd.id || o.ai.committed || o.ai.mode !== 'lane') continue;
+      // 车还在路口前；按到达时间排队
+      if (!head || (o.ai.stopArr || 1e9) < (head.ai.stopArr || 1e9)) head = o;
+    }
+    return head;
+  }
+  function yieldToRight(c, nd) {
+    var ai = c.ai;
+    for (var i = 0; i < cars.length; i++) {
+      var o = cars[i]; if (o === c || o.mode !== 'traffic' || !o.ai || o.ai.toId !== nd.id) continue;
+      if (!o.ai.stopArr || o.ai.mode !== 'lane') continue;
+      if (Math.abs(o.ai.s - (52 - 21 - o.spec.frontZ)) > 2.0) continue;
+      if (Math.abs(o.ai.stopArr - ai.stopArr) < 0.9) {
+        // 对方来自我的右侧：对方行进方向与我的右侧向量相反
+        var dot = o.ai.dx * ai.rx + o.ai.dz * ai.rz;
+        if (dot < -0.7) return true;
+      }
+    }
+    return false;
+  }
+
+  /* 前车/行人碰撞预判 */
+  function findLead(c) {
+    var ai = c.ai, best = null;
+    var fx = ai.dx, fz = ai.dz, rx = ai.rx, rz = ai.rz;
+    for (var i = 0; i < cars.length; i++) {
+      var o = cars[i]; if (o === c) continue;
+      if (o === c) continue;
+      var dxx = o.x - c.x, dzz = o.z - c.z;
+      var ahead = dxx * fx + dzz * fz, side = Math.abs(dxx * rx + dzz * rz);
+      if (ahead <= 0.4 || ahead > 36) continue;
+      if (side > 2.35) continue;
+      var gap = ahead - c.spec.frontZ - Math.abs((o.spec && o.spec.rearZ) || 2.2);
+      if (gap < -1.5) continue;
+      var ospeed = 0, sameDir = false;
+      if (o.mode === 'traffic' && o.ai && o.ai.mode === 'lane') {
+        sameDir = (o.ai.dx * fx + o.ai.dz * fz) > 0.5;
+        ospeed = sameDir ? o.speed : 0;
+      } else if (o.mode === 'player') {
+        var pv = Math.abs(o.vx * fx + o.vz * fz);
+        // 玩家车头朝向无关，按静止障碍处理更安全
+        sameDir = false; ospeed = 0;
+      }
+      if (!sameDir && o.mode === 'traffic' && o.speed > 1) {
+        // 对向/横穿车辆，留给路口清空逻辑，不算前车
+        continue;
+      }
+      var cand = { car: o, gap: gap, speed: ospeed, obstacle: !sameDir || ospeed < 0.4 };
+      if (!best || gap < best.gap) best = cand;
+    }
+    return best;
+  }
+  function pedAhead(c) {
+    if (typeof peds === 'undefined') return null;
+    var ai = c.ai, fx = ai.dx, fz = ai.dz, rx = ai.rx, rz = ai.rz, best = null;
+    var halfW = c.spec.width / 2 + 0.55;
+    for (var i = 0; i < peds.length; i++) {
+      var p = peds[i]; if (p.dead) continue;
+      var dxx = p.pos.x - c.x, dzz = p.pos.z - c.z;
+      var ahead = dxx * fx + dzz * fz, side = Math.abs(dxx * rx + dzz * rz);
+      if (ahead > 1.2 && ahead < 12.5 && side < halfW) {
+        var gap = ahead - c.spec.frontZ - 0.35;
+        if (gap < 0.2) gap = 0.2;
+        if (best === null || gap < best) best = gap;
+      }
+    }
+    return best;
+  }
+  function trafficBump(c, lead) {
+    if (!lead) return;
+    if (trafficTime - c.ai.lastBumpT < 5) return;
+    if (lead.gap < 0.75 && c.speed > 3.0 && lead.speed < 1.0) {
+      var closing = c.speed - lead.speed;
+      if (closing > 3.5) {
+        c.ai.lastBumpT = trafficTime;
+        var before = c.speed; c.speed = 0;
+        damageCar(c, Math.min(16, 3 + closing * 1.2));
+        if (lead.car && lead.car.mode === 'traffic') {
+          lead.car.ai.lastBumpT = trafficTime;
+          lead.car.speed = 0; damageCar(lead.car, Math.min(14, 2 + closing));
+        }
+        addHazard(c.x, c.z, 13, 4.2, 20);
+        if (Math.hypot(c.x - getPlayerPos().x, c.z - getPlayerPos().z) < 80 && typeof sfxCrash === 'function') sfxCrash(0.6);
+      }
+    }
+  }
+  function checkPedCollision(c) {
+    if (typeof peds === 'undefined') return;
+    var ai = c.ai;
+    var fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    for (var i = 0; i < peds.length; i++) {
+      var p = peds[i]; if (p.dead) continue;
+      var dxp = p.pos.x - c.x, dzp = p.pos.z - c.z;
+      var ahead = dxp * fx + dzp * fz, side = Math.abs(dxp * (-fz) + dzp * fx);
+      if (ahead > c.spec.rearZ - 0.3 && ahead < c.spec.frontZ + 0.3 && side < c.spec.width / 2 + 0.25 && c.speed > 2.0) {
+        killPed(p, true, c.vx || fx * c.speed, c.vz || fz * c.speed, false);
+      }
+    }
+  }
+
+  /* 转弯 */
+  function startTurn(c) {
+    var ai = c.ai;
+    var outNode = ensureNextEdge(c);
+    if (!outNode) { ai.s = 52 - 21; return; }
+    var outId = ai.route.shift();
+    var outNode2 = nodes[outId] || outNode;
+    var toNode = nodes[ai.toId];
+    var ox = outNode2.x - toNode.x, oz = outNode2.z - toNode.z;
+    ox = ox > 0 ? 1 : (ox < 0 ? -1 : 0); oz = oz > 0 ? 1 : (oz < 0 ? -1 : 0);
+    if ((ox === 0 && oz === 0) || (ox !== 0 && oz !== 0)) return;
+    var turnD = turnKind(ai.dx, ai.dz, ox, oz);
+    var orx = -oz, orz = ox;
+    var turnS = 52 - 21;
+    var p0x = toNode.x - ai.dx * 21 + ai.rx * ai.off, p0z = toNode.z - ai.dz * 21 + ai.rz * ai.off;
+    var p3x = outNode2.x + ox * 21 + orx * ai.off, p3z = outNode2.z + oz * 21 + orz * ai.off;
+    var p1x = p0x + ai.dx * 21, p1z = p0z + ai.dz * 21;
+    var p2x = p3x - ox * 21, p2z = p3z - oz * 21;
+    var len = Math.abs(p1x - p0x) + Math.abs(p1z - p0z) + Math.abs(p2x - p1x) + Math.abs(p2z - p1z) + Math.abs(p3x - p2x) + Math.abs(p3z - p2z);
+    if (len < 4) len = 23;
+    var limit = speedLimitFor(toNode, outNode2) * ai.persona.speedMul * 0.88;
+    var target = turnD === 0 ? Math.min(limit, c.phys.maxSpeed * 0.85) : (turnD === 1 ? Math.min(limit * 0.55, 5.8) : Math.min(limit * 0.6, 6.6));
+    target = Math.max(2.5, target);
+    ai.turn = {
+      fromId: ai.toId, toId: outId, fromDx: ai.dx, fromDz: ai.dz, outDx: ox, outDz: oz,
+      p0x: p0x, p0z: p0z, p1x: p1x, p1z: p1z, p2x: p2x, p2z: p2z, p3x: p3x, p3z: p3z,
+      len: len, t: 0, speed: target, turnD: turnD, outNodeId: outId
+    };
+    ai.mode = 'turn';
+    ai.s = turnS;
+    c.x = p0x; c.z = p0z;
+    c.speed = Math.min(c.speed, target + 2);
+    if (c.steer !== undefined) c.steer = turnD * 0.6;
+  }
+  function advanceTurn(c, dt) {
+    var ai = c.ai, tt = ai.turn; if (!tt) { ai.mode = 'lane'; return; }
+    // 转弯中让行行人
+    var fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), pedBlock = false;
+    if (typeof peds !== 'undefined') {
+      for (var pi = 0; pi < peds.length; pi++) {
+        var pp = peds[pi]; if (pp.dead) continue;
+        var dpx = pp.pos.x - c.x, dpz = pp.pos.z - c.z;
+        var pa = dpx * fx + dpz * fz, ps = Math.abs(dpx * (-fz) + dpz * fx);
+        if (pa > 0.5 && pa < 7.5 && ps < c.spec.width / 2 + 0.9) { pedBlock = true; break; }
+      }
+    }
+    if (pedBlock) c.speed = Math.max(0, c.speed - c.phys.brake * 0.55 * dt);
+    else c.speed = Math.min(tt.speed, c.speed + c.phys.accel * 0.32 * dt);
+    // 前车在路口内挡路
+    var lead = findLead(c);
+    if (lead && lead.gap < 3.0) c.speed = Math.max(0, c.speed - c.phys.brake * 0.55 * dt);
+    tt.t += (Math.max(0, c.speed) * dt) / tt.len;
+    if (tt.t >= 1) {
+      var fromNode = nodes[tt.fromId], toNode = nodes[tt.toId];
+      c.x = tt.p3x; c.z = tt.p3z;
+      ai.fromId = tt.fromId; ai.toId = tt.toId;
+      var dx = toNode.x - fromNode.x, dz = toNode.z - fromNode.z;
+      ai.dx = dx > 0 ? 1 : (dx < 0 ? -1 : 0); ai.dz = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+      ai.rx = -ai.dz; ai.rz = ai.dx;
+      ai.s = 21; ai.mode = 'lane'; ai.turn = null; ai.committed = false; ai.stopArr = null; ai.redWait = 0;
+      c.yaw = Math.atan2(ai.dx, ai.dz);
+      c.steer = 0;
+      c.vx = ai.dx * c.speed; c.vz = ai.dz * c.speed;
+      return;
+    }
+    var t = tt.t, u = 1 - t;
+    var x = u * u * u * tt.p0x + 3 * u * u * t * tt.p1x + 3 * u * t * t * tt.p2x + t * t * t * tt.p3x;
+    var z = u * u * u * tt.p0z + 3 * u * u * t * tt.p1z + 3 * u * t * t * tt.p2z + t * t * t * tt.p3z;
+    var dxT = 3 * u * u * (tt.p1x - tt.p0x) + 6 * u * t * (tt.p2x - tt.p1x) + 3 * t * t * (tt.p3x - tt.p2x);
+    var dzT = 3 * u * u * (tt.p1z - tt.p0z) + 6 * u * t * (tt.p2z - tt.p1z) + 3 * t * t * (tt.p3z - tt.p2z);
+    var yy = Math.atan2(dxT, dzT);
+    if (isFinite(yy)) c.yaw = yy;
+    c.x = x; c.z = z;
+    c.vx = Math.sin(c.yaw) * c.speed; c.vz = Math.cos(c.yaw) * c.speed;
+    checkPedCollision(c);
+  }
+
+  /* 每帧车辆更新 */
+  function updateVehicle(c, dt) {
+    if (!c.ai) return;
+    if (c.ai.mode === 'turn') { advanceTurn(c, dt); return; }
+    var ai = c.ai;
+    var from = nodes[ai.fromId], to = nodes[ai.toId];
+    if (!from || !to) { c.ai = null; return; }
+    var dx = ai.dx, dz = ai.dz, rx = ai.rx, rz = ai.rz;
+    var frontZ = c.spec.frontZ || 2.2;
+    var stopS = 52 - 21 - frontZ;
+    var turnS = 52 - 21;
+    var limitBase = speedLimitFor(from, to) * ai.persona.speedMul * 0.88;
+    var v0 = Math.min(limitBase, c.phys.maxSpeed * 0.9);
+    var outNode = null, turnD = 0;
+    if (ai.s > stopS - 16) {
+      outNode = ensureNextEdge(c);
+      if (outNode) turnD = turnKind(dx, dz, outNode.x - to.x, outNode.z - to.z);
+    }
+    var canEnter = true, reason = '';
+    var distStop = stopS - ai.s;
+    if (distStop > -0.1) {
+      if (to.sig) {
+        var axis = dz !== 0 ? 'ns' : 'ew';
+        var st = axisState(to, axis, trafficTime);
+        if (st.state === 'green') {
+          canEnter = intersectionClear(c, to);
+          if (!canEnter) reason = 'blocked';
+        } else if (st.state === 'yellow') {
+          var stopAbility = (c.speed * c.speed) / (2 * Math.max(4, c.phys.brake * ai.persona.brakeMul * 0.5));
+          if (distStop > stopAbility + 1.2) { canEnter = false; reason = 'yellow'; }
+          else { canEnter = intersectionClear(c, to); if (!canEnter) { canEnter = false; reason = 'blocked'; } }
+        } else {
+          // 红灯：右转可停稳后观察放行
+          if (turnD === 1 && ai.s > stopS - 0.9 && c.speed < 1.0) {
+            ai.redWait += dt;
+            if (ai.redWait > 0.75 + ai.persona.patience * 0.45 && intersectionClear(c, to) && (turnD === 0 || !pedNearIntersection(to, 9.5))) canEnter = true;
+            else { canEnter = false; reason = 'red'; }
+          } else { canEnter = false; reason = 'red'; if (turnD !== 1) ai.redWait = 0; }
+        }
+        if (canEnter && turnD !== 0 && pedNearIntersection(to, 9.5)) { canEnter = false; reason = 'ped'; }
+      } else {
+        // 无信号：全向停车 + 右侧优先
+        if (ai.s >= stopS - 0.18 && c.speed < 0.75) {
+          if (!ai.stopArr) ai.stopArr = trafficTime;
+          pushQueue(to, c);
+          var head = queueHead(to);
+          var yieldR = yieldToRight(c, to);
+          canEnter = (head === c) && !yieldR && intersectionClear(c, to) && !(turnD !== 0 && pedNearIntersection(to, 9));
+          if (!canEnter && (trafficTime - ai.stopArr) > 9 && intersectionClear(c, to) && head === c) canEnter = true;
+        } else { canEnter = false; reason = 'stop'; }
+      }
+    } else {
+      ai.committed = true;
+      canEnter = true;
+    }
+
+    var vTarget = v0;
+    if (!canEnter) {
+      var dstop = Math.max(0, stopS - ai.s - 0.25);
+      var decel = Math.max(3.2, Math.min(6.2, c.phys.brake * ai.persona.brakeMul * 0.45));
+      vTarget = Math.min(vTarget, Math.sqrt(2 * decel * dstop));
+      if (dstop < 0.3) vTarget = 0;
+    }
+    var lead = findLead(c);
+    if (lead) {
+      var minGap = 2.3 + frontZ * 0.12;
+      if (lead.gap < minGap + 0.7) vTarget = 0;
+      else {
+        var follow = Math.max(0, lead.speed + (lead.gap - minGap) * 0.5);
+        vTarget = Math.min(vTarget, follow);
+        if (lead.obstacle && lead.gap < 16) vTarget = Math.min(vTarget, Math.sqrt(2 * 3.5 * Math.max(0, lead.gap - minGap)));
+      }
+      trafficBump(c, lead);
+    }
+    if (reason === 'blocked' || reason === 'red' || reason === 'ped') {
+      if (lead && lead.car === player.inCar) { /* 等玩家离开 */ }
+      if (trafficTime - ai.hornCd > 3.5 && ai.persona.horn && Math.hypot(c.x - getPlayerPos().x, c.z - getPlayerPos().z) < 55) {
+        if (intersectionClearFalseByPlayer(c, to) || (lead && lead.obstacle && lead.gap < 5)) {
+          ai.hornCd = trafficTime;
+          if (typeof sfxHorn === 'function') sfxHorn();
+        }
+      }
+    }
+    var pg = pedAhead(c);
+    if (pg !== null) {
+      var pv = Math.max(0, (pg - 1.8) * 1.15);
+      vTarget = Math.min(vTarget, pv);
+      if (c.speed > 6 && pg < 5 && trafficTime - ai.hornCd > 4) { ai.hornCd = trafficTime; if (ai.persona.horn && typeof sfxHorn === 'function') sfxHorn(); }
+    }
+    // 偶尔分心：收油/反应慢
+    if (ai.persona.distracted && Math.random() < 0.0015) ai.distractT = 1.6;
+    if (ai.distractT > 0) { ai.distractT -= dt; vTarget *= 0.55; }
+    if (c.phys.fuelType === 'human') vTarget = Math.min(vTarget, 4.0);
+    if (vTarget > c.speed) c.speed = Math.min(vTarget, c.speed + c.phys.accel * 0.42 * ai.persona.accelMul * dt);
+    else c.speed = Math.max(vTarget, c.speed - Math.max(2.5, c.phys.brake * 0.55 * ai.persona.brakeMul) * dt);
+
+    var nextS = ai.s + c.speed * dt;
+    if (!canEnter && nextS > stopS && ai.s <= stopS + 0.05) { nextS = stopS; c.speed = 0; }
+    ai.s = nextS;
+    if (ai.s >= turnS) {
+      // 进入路口，开始转弯/直行穿越
+      var outCheck = ensureNextEdge(c);
+      if (outCheck && ai.route.length) {
+        startTurn(c);
+        return;
+      }
+      // 没有路线（边界），锁在路口外
+      ai.s = turnS - 0.05; c.speed = 0;
+    }
+    c.x = from.x + dx * ai.s + rx * ai.off;
+    c.z = from.z + dz * ai.s + rz * ai.off;
+    c.yaw = Math.atan2(dx, dz);
+    c.vx = dx * c.speed; c.vz = dz * c.speed;
+    if (ai.s > stopS - 12) c.steer = turnD * 0.35 * Math.min(1, c.speed / 6);
+    else c.steer = 0;
+    // 卡死检测
+    if (c.speed < 0.2) ai.stuckT += dt; else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
+    if (ai.stuckT > 38) {
+      var pp = getPlayerPos();
+      if (Math.hypot(c.x - pp.x, c.z - pp.z) > 95 || !inViewForSpawn(c.x, c.z, 110)) { respawn(c); return; }
+      ai.stuckT = 18;
+    }
+    checkPedCollision(c);
+  }
+  function intersectionClearFalseByPlayer(c, nd) {
+    if (!player || !player.inCar) return false;
+    var o = player.inCar;
+    return Math.hypot(o.x - nd.x, o.z - nd.z) < 21.5;
+  }
+
+  /* 生成与回收 */
+  var tmpV = new T.Vector3();
+  function inViewForSpawn(x, z, maxDist) {
+    var pp = getPlayerPos();
+    var dist = Math.hypot(x - pp.x, z - pp.z);
+    if (dist > maxDist) return false;
+    if (!camera) return dist < 40;
+    camera.getWorldDirection(tmpV);
+    var dx = x - camera.position.x, dz = z - camera.position.z;
+    var len = Math.hypot(dx, dz) || 1;
+    var dot = (tmpV.x * dx + tmpV.z * dz) / len;
+    // 玩家到目标间有遮挡则不认为在视野内（简化）
+    if (dist < 120 && dot > 0.12) return true;
+    return dist < 34;
+  }
+  function playerDistance(x, z) { var pp = getPlayerPos(); return Math.hypot(x - pp.x, z - pp.z); }
+  var SP = {
+    'coupe': 4, 'sedan': 18, 'van': 8, 'supercar': 2, 'sport': 5, 'muscle': 5, 'suv': 10, 'offroad': 4, 'hatch': 8,
+    'pickup': 5, 'truck': 4, 'bus': 3, 'limo': 1, 'taxi': 12, 'police': 2, 'moto': 5, 'bike': 3
+  };
+  var SP_OUT = { 'coupe': 2, 'sedan': 12, 'van': 10, 'supercar': 1, 'sport': 2, 'muscle': 3, 'suv': 14, 'offroad': 6, 'hatch': 7, 'pickup': 10, 'truck': 7, 'bus': 4, 'limo': 0, 'taxi': 3, 'police': 2, 'moto': 4, 'bike': 4 };
+  function pickStyle(a, b) {
+    var table = (Math.abs(a.x) <= 78 && Math.abs(a.z) <= 78) ? SP : SP_OUT;
+    var total = 0; for (var k in table) total += table[k];
+    var r = Math.random() * total;
+    for (var k2 in table) { r -= table[k2]; if (r <= 0) return k2; }
+    return 'sedan';
+  }
+  function pickColor(style) {
+    if (style === 'taxi') return 0xffc21f;
+    if (style === 'police') return 0xe8eef8;
+    if (style === 'bus') return [0x4fd0ff, 0xff8855, 0x55e0a0][Math.floor(Math.random() * 3)];
+    if (style === 'truck') return [0xff7a2f, 0x6b7a8f, 0xd8dde8][Math.floor(Math.random() * 3)];
+    return carColors[Math.floor(Math.random() * carColors.length)];
+  }
+  function pickSpawn(opt) {
+    opt = opt || {};
+    var pp = getPlayerPos();
+    var tries = 0;
+    while (tries++ < 80) {
+      var a = nodes[Math.floor(Math.random() * nodes.length)];
+      var nbs = neighbors(a); if (!nbs.length) continue;
+      var b = nbs[Math.floor(Math.random() * nbs.length)];
+      if (Math.abs(a.x) === 130 && Math.abs(b.x) === 130 && Math.abs(a.z + b.z) < 60) {
+        // 桥上也要有车，但允许
+      }
+      var dx = b.x - a.x, dz = b.z - a.z;
+      dx = dx > 0 ? 1 : (dx < 0 ? -1 : 0); dz = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+      var s = 13 + Math.random() * 20;
+      var lane = [2, 6, 10][Math.floor(Math.random() * 3)], rx = -dz, rz = dx;
+      var x = a.x + dx * s + rx * lane, z = a.z + dz * s + rz * lane;
+      if (inSea(x, z)) continue;
+      var dist = Math.hypot(x - pp.x, z - pp.z);
+      if (dist < (opt.minDist || 62) || dist > 250) continue;
+      if (inViewForSpawn(x, z, 118)) continue;
+      var blocked = false;
+      for (var i = 0; i < cars.length; i++) {
+        var o = cars[i]; if (Math.hypot(o.x - x, o.z - z) < 9) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      return { a: a, b: b, s: s, x: x, z: z, yaw: Math.atan2(dx, dz), dx: dx, dz: dz, off: lane };
+    }
+    return null;
+  }
+  function respawn(c) {
+    var sp = pickSpawn({ minDist: 55 });
+    if (!sp) return false;
+    c.ai = null;
+    c.mode = 'traffic';
+    c.health = 100; c.damage = { engine: 0, tires: 0, trans: 0 };
+    c.fuel = c.fuelMax > 0 ? c.fuelMax * (0.5 + Math.random() * 0.5) : 0;
+    c.vx = 0; c.vz = 0; c.speed = 0; c.roll = 0; c.pitch = 0; c.flashT = 0; c.smokeT = 0;
+    var ok = attach(c, sp.a.id, sp.b.id, sp.s);
+    if (ok) { c.speed = Math.min(speedLimitFor(sp.a, sp.b) * 0.6, c.phys.maxSpeed * 0.55); c.x = sp.x; c.z = sp.z; }
+    return ok;
+  }
+  function spawnOne() {
+    for (var tries = 0; tries < 8; tries++) {
+      var sp = pickSpawn({});
+      if (!sp) continue;
+      var style = pickStyle(sp.a, sp.b);
+      var color = pickColor(style);
+      var name = STYLE_NAMES[style] || '港都轿车';
+      var c = createCar(sp.x, sp.z, sp.yaw, color, name, 'traffic', style);
+      c.__tid = ++tidCounter;
+      var ok = attach(c, sp.a.id, sp.b.id, sp.s, { off: sp.off });
+      if (ok) { c.speed = Math.min(speedLimitFor(sp.a, sp.b) * 0.55, c.phys.maxSpeed * 0.5); return c; }
+      // 失败就移除
+      scene.remove(c.group); var si = shootables.indexOf(c.group); if (si >= 0) shootables.splice(si, 1);
+      var ci = cars.indexOf(c); if (ci >= 0) cars.splice(ci, 1);
+    }
+    return null;
+  }
+  var tidCounter = 0;
+  function countTraffic() { var n = 0; for (var i = 0; i < cars.length; i++) if (cars[i].mode === 'traffic' && cars[i].ai && cars[i].ai.fromId !== undefined) n++; return n; }
+  function targetTraffic() {
+    var q = (typeof quality !== 'undefined') ? quality : 'high';
+    var t = q === 'low' ? 15 : q === 'medium' ? 18 : q === 'ultra' ? 28 : 22;
+    if (state === 'menu' || state === 'dead') t = 10;
+    return t;
+  }
+  function recycleFar() {
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (c.mode !== 'traffic' || !c.ai || c.ai.mode === 'turn') continue;
+      var d = playerDistance(c.x, c.z);
+      if (d > 265 && !inViewForSpawn(c.x, c.z, 140)) respawn(c);
+    }
+  }
+  function ensureStarted() {
+    if (started) return; started = true;
+    var firstId = 0;
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (c.mode === 'traffic' && (!c.ai || c.ai.fromId === undefined)) {
+        if (!c.__tid) c.__tid = ++tidCounter;
+        c.ai = null;
+        respawn(c);
+      } else if (c.ai && c.ai.fromId !== undefined && !c.__tid) c.__tid = ++tidCounter;
+    }
+  }
+  var spawnT = 0, congT = 0, recycleT = 0, rerouteT = 0;
+  function updateWorld(dt) {
+    trafficTime += dt;
+    updateLights(dt);
+    if (!started) ensureStarted();
+    congT -= dt; if (congT <= 0) { congT = 1.0; updateCongestion(); pruneHazards(); }
+    recycleT -= dt; if (recycleT <= 0) { recycleT = 0.5; recycleFar(); }
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      var cnt = countTraffic(), tgt = targetTraffic();
+      if (cnt < tgt) {
+        spawnOne();
+        spawnT = cnt < tgt * 0.55 ? 0.18 : 0.85;
+      } else spawnT = 0.6;
+    }
+    rerouteT -= dt;
+    if (rerouteT <= 0) {
+      rerouteT = 1.5;
+      for (var i = 0; i < cars.length; i++) {
+        var c = cars[i];
+        if (c.mode === 'traffic' && c.ai && c.ai.mode === 'lane') maybeReroute(c);
+      }
+    }
+  }
+
+  /* 信号灯材质与灯杆 */
+  var lampGeo = new T.SphereGeometry(0.15, 10, 8);
+  var headMatBlack = new T.MeshStandardMaterial({ color: 0x0b0f16, roughness: 0.55, metalness: 0.4 });
+  var poleMat = new T.MeshStandardMaterial({ color: 0x26303d, roughness: 0.5, metalness: 0.6 });
+  var lampMats = {
+    redOn: new T.MeshBasicMaterial({ color: 0xff365c }), redOff: new T.MeshBasicMaterial({ color: 0x3a1018 }),
+    yelOn: new T.MeshBasicMaterial({ color: 0xffe36a }), yelOff: new T.MeshBasicMaterial({ color: 0x3a3114 }),
+    grnOn: new T.MeshBasicMaterial({ color: 0x3cff9a }), grnOff: new T.MeshBasicMaterial({ color: 0x0d2a1e })
+  };
+  var headCoreGeo = new T.BoxGeometry(0.48, 1.34, 0.30);
+  var headBackGeo = new T.BoxGeometry(0.62, 1.48, 0.08);
+  var poleGeo = new T.CylinderGeometry(0.055, 0.08, 4.5, 8);
+  var lampOffsets = [0.42, 0.0, -0.42];
+  function buildSignals() {
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i]; if (!nd.sig) continue;
+      var group = new T.Group(); group.position.set(nd.x, 0, nd.z);
+      nd.lightGroup = group; nd.heads = [];
+      // 四个方向各一根灯杆，安装在近侧右角
+      var put = [
+        { axis: 'ns', ox: 9.7, oz: -9.7, ry: Math.PI },      // 北行
+        { axis: 'ns', ox: -9.7, oz: 9.7, ry: 0 },            // 南行
+        { axis: 'ew', ox: -9.7, oz: -9.7, ry: -Math.PI / 2 },// 东行
+        { axis: 'ew', ox: 9.7, oz: 9.7, ry: Math.PI / 2 }    // 西行
+      ];
+      for (var h = 0; h < put.length; h++) {
+        var cfg = put[h];
+        var head = new T.Group(); head.position.set(cfg.ox, 0, cfg.oz); head.rotation.y = cfg.ry;
+        var pole = new T.Mesh(poleGeo, poleMat); pole.position.y = 2.25; pole.castShadow = true; head.add(pole);
+        var core = new T.Mesh(headCoreGeo, headMatBlack); core.position.y = 4.35; head.add(core);
+        var back = new T.Mesh(headBackGeo, headMatBlack); back.position.set(0, 4.35, -0.15); head.add(back);
+        var lamps = [];
+        for (var k = 0; k < 3; k++) {
+          var lm = new T.Mesh(lampGeo, k === 0 ? lampMats.redOff : (k === 1 ? lampMats.yelOff : lampMats.grnOff));
+          lm.position.set(0, 4.35 + lampOffsets[k], 0.16); head.add(lm); lamps.push(lm);
+        }
+        head.userData = { axis: cfg.axis, lamps: lamps };
+        group.add(head); nd.heads.push(head);
+      }
+      nd.lightGroup.visible = false;
+      scene.add(group);
+    }
+  }
+  function setHead(head, state) {
+    var lm = head.userData.lamps;
+    lm[0].material = state === 'red' ? lampMats.redOn : lampMats.redOff;
+    lm[1].material = state === 'yellow' ? lampMats.yelOn : lampMats.yelOff;
+    lm[2].material = state === 'green' ? lampMats.grnOn : lampMats.grnOff;
+  }
+  function updateLights(dt) {
+    var pp = getPlayerPos();
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i]; if (!nd.sig || !nd.lightGroup) continue;
+      var dx = nd.x - pp.x, dz = nd.z - pp.z, d2 = dx * dx + dz * dz;
+      nd.lightGroup.visible = d2 < 155 * 155;
+      var ph = signalPhase(nd, trafficTime);
+      var key = ph.ns + '|' + ph.ew;
+      if (nd._state !== key) {
+        nd._state = key;
+        for (var h = 0; h < nd.heads.length; h++) {
+          var head = nd.heads[h];
+          setHead(head, head.userData.axis === 'ns' ? ph.ns : ph.ew);
+        }
+      }
+      // 给待转车辆更新时用：缓存当前相位
+      nd._phase = ph;
+    }
+  }
+
+  /* 行人过街 */
+  function crossCandidatesAt(bx, bz, corner) {
+    var cpos = pedCornerPos(bx, bz, corner); if (bz === 0) return [];
+    var xint = bx + cpos.sx * 26, zint = bz + cpos.sz * 26;
+    var nd = nodeByCoord(xint, zint); if (!nd) return [];
+    var out = [];
+    var nbx = bx + cpos.sx * 52;
+    if (nbx >= -364 && nbx <= 364) {
+      var ec = pedCornerIndex(-cpos.sx, cpos.sz), ep = pedCornerPos(nbx, bz, ec);
+      if (!inSea(xint, zint - cpos.sz * 18.6) && !inSea(ep.x, ep.z)) {
+        out.push({ axis: 'x', nodeId: nd.id, endX: ep.x, endZ: ep.z, blockX: nbx, blockZ: bz, corner: ec, crossX: xint, crossZ: zint - cpos.sz * 18.6 });
+      }
+    }
+    var nbz = bz + cpos.sz * 52;
+    if (nbz >= -364 && nbz <= 364 && nbz !== 0) {
+      var ec2 = pedCornerIndex(cpos.sx, -cpos.sz), ep2 = pedCornerPos(bx, nbz, ec2);
+      if (!inSea(xint - cpos.sx * 18.6, zint) && !inSea(ep2.x, ep2.z)) {
+        out.push({ axis: 'z', nodeId: nd.id, endX: ep2.x, endZ: ep2.z, blockX: bx, blockZ: nbz, corner: ec2, crossX: xint - cpos.sx * 18.6, crossZ: zint });
+      }
+    }
+    return out;
+  }
+  function hasLOS(x1, z1, x2, z2) {
+    var dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1;
+    var steps = Math.floor(len / 3.2);
+    for (var i = 1; i < steps; i++) {
+      var t = i / steps, px = x1 + dx * t, pz = z1 + dz * t;
+      if (circleBlocked(px, pz, 0.45)) return false;
+      for (var k = 0; k < cars.length; k++) {
+        var c = cars[k];
+        if (c.mode !== 'parked' && c.mode !== 'wreck') continue;
+        if (Math.hypot(c.x - px, c.z - pz) < 2.0) return false;
+      }
+    }
+    return true;
+  }
+  function pedCrossAllowed(p, cand) {
+    var nd = nodes[cand.nodeId]; if (!nd) return false;
+    var walkAxis = cand.axis === 'x' ? 'ew' : 'ns';
+    if (nd.sig) {
+      var st = axisState(nd, walkAxis, trafficTime);
+      if (!(st.state === 'green' && st.left > 2.0)) return false;
+    }
+    // 检查来车（包括抢黄灯/闯红灯与转弯车）
+    if (carThreatAtCrosswalk(cand, p)) return false;
+    return true;
+  }
+  function carThreatAtCrosswalk(cand, p) {
+    var crossX = cand.crossX, crossZ = cand.crossZ;
+    var nd = nodes[cand.nodeId];
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (c.mode !== 'player' && c.mode !== 'traffic' && c.mode !== 'parked' && c.mode !== 'wreck') continue;
+      var sp = Math.hypot(c.vx || 0, c.vz || 0);
+      if (c.mode === 'parked' || c.mode === 'wreck') continue;
+      var px = c.x, pz = c.z;
+      var distToNode = Math.hypot(px - nd.x, pz - nd.z);
+      // 已在路口内或转弯中的车，任何速度都避开
+      if (distToNode < 21.0 && sp > 1.0) { if (hasLOS(p.pos.x, p.pos.z, px, pz)) return true; continue; }
+      if (distToNode < 27 && distToNode >= 21.0 && sp > 2.0 && c.mode === 'traffic' && c.ai && c.ai.mode === 'turn') {
+        if (hasLOS(p.pos.x, p.pos.z, px, pz)) return true;
+        continue;
+      }
+      if (cand.axis === 'x') {
+        // 穿行竖向道路（x 方向过街），冲突车沿 z 行驶
+        if (Math.abs(px - crossX) > 6.2) continue;
+        var dz = pz - crossZ, vz = c.vz || 0;
+        if (sp < 1.0) continue;
+        if (Math.abs(vz) < sp * 0.45) continue;
+        var toward = (dz > 0 && vz < -0.5) || (dz < 0 && vz > 0.5);
+        if (!toward) continue;
+        var gapz = Math.abs(dz) - 2.4;
+        if (gapz > 0 && gapz < 8 + sp * 2.0) {
+          if (hasLOS(p.pos.x, p.pos.z, px, pz)) return true;
+        }
+      } else {
+        if (Math.abs(pz - crossZ) > 6.2) continue;
+        var dx = px - crossX, vx = c.vx || 0;
+        if (sp < 1.0) continue;
+        if (Math.abs(vx) < sp * 0.45) continue;
+        var towardX = (dx > 0 && vx < -0.5) || (dx < 0 && vx > 0.5);
+        if (!towardX) continue;
+        var gapx = Math.abs(dx) - 2.4;
+        if (gapx > 0 && gapx < 8 + sp * 2.0) {
+          if (hasLOS(p.pos.x, p.pos.z, px, pz)) return true;
+        }
+      }
+    }
+    return false;
+  }
+  function anyCarYielding(cand) {
+    var nd = nodes[cand.nodeId];
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (c.mode !== 'player' && c.mode !== 'traffic') continue;
+      var sp = Math.hypot(c.vx || 0, c.vz || 0);
+      if (sp > 1.3) continue;
+      if (Math.hypot(c.x - nd.x, c.z - nd.z) < 22) return true;
+    }
+    return false;
+  }
+
+  /* 开局/复位 */
+  function spawnInitial() {
+    buildSignals();
+    ensureStarted();
+  }
+
+  // 路标/站牌视觉
+  function buildMarkings() {
+    var whiteMat = new T.MeshBasicMaterial({ color: 0xe6edf4, transparent: true, opacity: 0.78 });
+    var stopMat = new T.MeshBasicMaterial({ color: 0xffdd7a, transparent: true, opacity: 0.82 });
+    var unit = new T.BoxGeometry(1, 0.022, 1);
+    var cwCells = [], stopCells = [];
+    function addCell(list, x, z, w, d, y) { list.push({ x: x, z: z, w: w, d: d, y: y }); }
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i];
+      // 斑马线：四个方向
+      for (var s = -1; s <= 1; s += 2) {
+        var zc = nd.z + s * 10;
+        if (!inSea(nd.x - 8, zc) && !inSea(nd.x + 8, zc)) {
+          for (var k = -2.5; k <= 2.5; k++) addCell(cwCells, nd.x + k * 2.8, zc, 0.95, 3.0, 0.055);
+        }
+        var xc = nd.x + s * 10;
+        if (!inSea(xc, nd.z - 8) && !inSea(xc, nd.z + 8)) {
+          for (var k2 = -2.5; k2 <= 2.5; k2++) addCell(cwCells, xc, nd.z + k2 * 2.8, 3.0, 0.95, 0.055);
+        }
+      }
+      // 停车线：四个进口道
+      var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (var d = 0; d < 4; d++) {
+        var dx = dirs[d][0], dz = dirs[d][1];
+        var rx = -dz, rz = dx;
+        var sx = nd.x + dx * 12.8 + rx * 3.6, sz = nd.z + dz * 12.8 + rz * 3.6;
+        if (inSea(sx, sz)) continue;
+        if (dx === 0) addCell(stopCells, sx, sz, 3.4, 0.48, 0.06);
+        else addCell(stopCells, sx, sz, 0.48, 3.4, 0.06);
+      }
+    }
+    function buildInst(list, mat) {
+      var inst = new T.InstancedMesh(unit, mat, list.length);
+      var dummy = new T.Object3D();
+      for (var i = 0; i < list.length; i++) {
+        var q = list[i];
+        dummy.position.set(q.x, q.y, q.z); dummy.scale.set(q.w, 1, q.d); dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      scene.add(inst);
+      return inst;
+    }
+    buildInst(cwCells, whiteMat);
+    buildInst(stopCells, stopMat);
+  }
+  function buildStations() {
+    for (var i = 0; i < TRAFFIC_STATIONS.length; i++) {
+      var st = TRAFFIC_STATIONS[i];
+      var col = st.type === 'gas' ? 0xffb347 : 0x47f5ff;
+      var mat = new T.MeshStandardMaterial({ color: 0x131c28, roughness: 0.8, metalness: 0.3 });
+      var pad = new T.Mesh(new T.BoxGeometry(7.4, 0.16, 7.4), mat); pad.position.set(st.x, 0.13, st.z); pad.receiveShadow = true; scene.add(pad);
+      var ring = new T.Mesh(new T.RingGeometry(3.2, 3.8, 36), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(st.x, 0.24, st.z); scene.add(ring);
+      st.ring = ring;
+      // 顶棚 + 立柱 + 加油机
+      var roof = new T.Mesh(new T.BoxGeometry(6.6, 0.28, 4.2), new T.MeshStandardMaterial({ color: 0x1d2836, roughness: 0.5, metalness: 0.5 }));
+      roof.position.set(st.x, 4.0, st.z); roof.castShadow = true; scene.add(roof);
+      var neon = new T.Mesh(new T.BoxGeometry(6.7, 0.07, 4.3), new T.MeshBasicMaterial({ color: col })); neon.position.set(st.x, 3.88, st.z); scene.add(neon);
+      for (var ps = -1; ps <= 1; ps += 2) {
+        var post = new T.Mesh(new T.BoxGeometry(0.18, 4.0, 0.18), mat); post.position.set(st.x + ps * 2.9, 2.05, st.z); scene.add(post);
+      }
+      for (var pm = -1; pm <= 1; pm += 2) {
+        var pump = new T.Mesh(new T.BoxGeometry(0.85, 1.85, 0.62), new T.MeshStandardMaterial({ color: 0x2c3a4d, roughness: 0.5, metalness: 0.4 }));
+        pump.position.set(st.x + pm * 1.2, 0.98, st.z - 0.6); pump.castShadow = true; scene.add(pump);
+        var screen = new T.Mesh(new T.PlaneGeometry(0.5, 0.3), new T.MeshBasicMaterial({ color: col })); screen.position.set(st.x + pm * 1.2, 1.36, st.z - 0.285); scene.add(screen);
+      }
+      // 招牌
+      try {
+        var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+        var g = cv.getContext('2d');
+        g.fillStyle = 'rgba(8,14,22,0.86)'; g.fillRect(0, 0, 256, 64);
+        g.strokeStyle = st.type === 'gas' ? '#ffb347' : '#47f5ff'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56);
+        g.fillStyle = st.type === 'gas' ? '#ffcf8a' : '#a8fbff'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(st.type === 'gas' ? '加油站 · GAS' : '充电站 · EV', 128, 34);
+        var tx = new T.CanvasTexture(cv);
+        var spr = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+        spr.scale.set(5.4, 1.35, 1); spr.position.set(st.x, 5.2, st.z); scene.add(spr);
+      } catch (e) {}
+    }
+  }
+
+  /* 玩家驾驶 HUD 用：前方路口状态 */
+  function signalAheadForCar(c) {
+    if (!c) return null;
+    var dirx = Math.sin(c.yaw), dirz = Math.cos(c.yaw);
+    var best = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i];
+      var dx = nd.x - c.x, dz = nd.z - c.z;
+      var ahead = dx * dirx + dz * dirz;
+      var side = Math.abs(dx * (-dirz) + dz * dirx);
+      if (ahead > 4 && ahead < 70 && side < 12) {
+        // 只取接近当前道路方向的路口
+        var alongX = Math.abs(dirx) > Math.abs(dirz);
+        if (alongX && Math.abs(c.z - nd.z) > 11) continue;
+        if (!alongX && Math.abs(c.x - nd.x) > 11) continue;
+        if (!best || ahead < best.ahead) best = { node: nd, ahead: ahead };
+      }
+    }
+    if (!best) return null;
+    var nd2 = best.node, alongX = Math.abs(dirx) > Math.abs(dirz);
+    if (!nd2.sig) return { node: nd2, ahead: best.ahead, sig: false, state: 'stop', left: 0 };
+    var st = axisState(nd2, alongX ? 'ew' : 'ns', trafficTime);
+    return { node: nd2, ahead: best.ahead, sig: true, state: st.state, left: st.left };
+  }
+
+  return {
+    nodes: nodes, hazards: hazards, stations: TRAFFIC_STATIONS,
+    init: spawnInitial, buildMarkings: buildMarkings, buildStations: buildStations,
+    updateWorld: updateWorld, updateVehicle: updateVehicle, updateLights: updateLights,
+    addHazard: addHazard, checkPed: checkPedCollision, attach: attach,
+    crossCandidatesAt: crossCandidatesAt, pedCrossAllowed: pedCrossAllowed, anyCarYielding: anyCarYielding,
+    signalAheadForCar: signalAheadForCar, signalPhase: signalPhase, axisState: axisState,
+    requestPriority: requestPriority, isBusLaneAt: isBusLaneAt,
+    respawn: respawn, spawnOne: spawnOne,
+    isIntersection: function (nd) { return !!nd.sig; },
+    nearestNode: function (x, z) {
+      var bi = Math.round((x + 390) / 52), bj = Math.round((z + 390) / 52);
+      return nodeAt(Math.max(0, Math.min(N - 1, bi)), Math.max(0, Math.min(N - 1, bj)));
+    }
+  };
+})();
+
+/* 顶层便捷函数 */
+function trafficNodeAtCoord(x, z) {
+  for (var i = 0; i < TRAFFIC.nodes.length; i++) { var nd = TRAFFIC.nodes[i]; if (nd.x === x && nd.z === z) return nd; }
+  return null;
+}
+function updateTrafficCar(c, dt) { if (c.ai && c.ai.fromId !== undefined) TRAFFIC.updateVehicle(c, dt); }
+function updateTrafficSystem(dt) { TRAFFIC.updateWorld(dt); }
+function trafficAddHazard(x, z, r, p, s) { TRAFFIC.addHazard(x, z, r, p, s); }
+
+TRAFFIC.init();
+TRAFFIC.buildStations();
+
+/* ============================================================================
+   斯洛亚特市 · 道路标线系统 + 公共公交系统
+   ============================================================================ */
+var BUS_CORRIDORS = [
+  { axis: 'x', at: -78, from: -182, to: 182 },
+  { axis: 'x', at: 78, from: -182, to: 182 },
+  { axis: 'z', at: -130, from: -78, to: 78 },
+  { axis: 'z', at: 130, from: -78, to: 78 },
+  { axis: 'x', at: -182, from: -182, to: -78 },
+  { axis: 'x', at: -78, from: -182, to: -78 },
+  { axis: 'z', at: -182, from: -182, to: -78 },
+  { axis: 'z', at: -78, from: -182, to: -78 },
+  { axis: 'x', at: -26, from: 26, to: 182 },
+  { axis: 'x', at: -182, from: 26, to: 182 },
+  { axis: 'z', at: 26, from: -182, to: -26 },
+  { axis: 'z', at: 182, from: -182, to: -26 }
+];
+function busCorridorLane(x, z) {
+  for (var i = 0; i < BUS_CORRIDORS.length; i++) {
+    var c = BUS_CORRIDORS[i];
+    if (c.axis === 'x') {
+      if (Math.abs(z - c.at) > 16.0 || Math.abs(z - c.at) < 12.0) continue;
+      if (x < c.from - 4 || x > c.to + 4) continue;
+      return c;
+    } else {
+      if (Math.abs(x - c.at) > 16.0 || Math.abs(x - c.at) < 12.0) continue;
+      if (z < c.from - 4 || z > c.to + 4) continue;
+      return c;
+    }
+  }
+  return null;
+}
+function isBusLaneAt(x, z) { return !!busCorridorLane(x, z); }
+
+var MARKINGS = (function () {
+  var whiteMat = new T.MeshBasicMaterial({ color: 0xdfe8f2, transparent: true, opacity: 0.80, depthWrite: false });
+  var yellowMat = new T.MeshBasicMaterial({ color: 0xffd14a, transparent: true, opacity: 0.88, depthWrite: false });
+  var blueMat = new T.MeshBasicMaterial({ color: 0x3fb8ff, transparent: true, opacity: 0.26, depthWrite: false });
+  var unit = new T.BoxGeometry(1, 0.02, 1);
+  var whiteCells = [], yellowCells = [], blueCells = [];
+  var HALF = ROAD / 2, CLEAR = HALF + 5, EDGE = HALF - 0.45;
+  function cell(list, x, z, w, d, y) { list.push({ x: x, z: z, w: w, d: d, y: y || 0.056 }); }
+  function inSeaSafe(x, z) { return typeof inSea === 'function' && inSea(x, z); }
+  function addLine(list, x1, z1, x2, z2, width, dash, gap, y) {
+    var dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+    if (len < 0.3) return;
+    var ux = dx / len, uz = dz / len;
+    if (!dash) { cell(list, (x1 + x2) / 2, (z1 + z2) / 2, Math.abs(ux) > 0.5 ? len : width, Math.abs(ux) > 0.5 ? width : len, y); return; }
+    var pos = 0;
+    while (pos < len) {
+      var seg = Math.min(dash, len - pos);
+      var cx = x1 + ux * (pos + seg / 2), cz = z1 + uz * (pos + seg / 2);
+      cell(list, cx, cz, Math.abs(ux) > 0.5 ? seg : width, Math.abs(ux) > 0.5 ? width : seg, y);
+      pos += dash + gap;
+    }
+  }
+  function corridorRanges(axis, at, from, to) {
+    var res = [];
+    for (var i = 0; i < BUS_CORRIDORS.length; i++) {
+      var c = BUS_CORRIDORS[i];
+      if (c.axis !== axis || c.at !== at) continue;
+      var a = Math.max(from, c.from), b = Math.min(to, c.to);
+      if (b - a > 1) res.push([a, b]);
+    }
+    return res;
+  }
+  function laneStrip(axis, at, a, b, side) {
+    // 专用于整段道路：中心双黄 / 边线 / 车道分隔线 / 公交道蓝底
+    var dir = side; // -1 或 +1
+    if (axis === 'z') {
+      addLine(yellowCells, at + dir * 0.2, a, at + dir * 0.2, b, 0.12, false, 0);
+      addLine(whiteCells, at + dir * EDGE, a, at + dir * EDGE, b, 0.15, false, 0);
+      [4, 8].forEach(function (off) { addLine(whiteCells, at + dir * off, a, at + dir * off, b, 0.12, true, 3.6); });
+      var cors = corridorRanges('z', at, a, b);
+      // 公交道外的 12m 分道线
+      addLine(whiteCells, at + dir * 12, a, at + dir * 12, b, 0.12, true, 3.6);
+      cors.forEach(function (r) {
+        var x = at + dir * 13.8;
+        cell(blueCells, x, (r[0] + r[1]) / 2, 3.25, r[1] - r[0], 0.046);
+        // 蓝色实线盖在 12m 分道线上
+        addLine(blueCells, at + dir * 12, r[0], at + dir * 12, r[1], 0.15, false, 0, 0.058);
+      });
+    } else {
+      addLine(yellowCells, a, at + dir * 0.2, b, at + dir * 0.2, 0.12, false, 0);
+      addLine(whiteCells, a, at + dir * EDGE, b, at + dir * EDGE, 0.15, false, 0);
+      [4, 8].forEach(function (off) { addLine(whiteCells, a, at + dir * off, b, at + dir * off, 0.12, true, 3.6); });
+      addLine(whiteCells, a, at + dir * 12, b, at + dir * 12, 0.12, true, 3.6);
+      corridorRanges('x', at, a, b).forEach(function (r) {
+        cell(blueCells, (r[0] + r[1]) / 2, at + dir * 13.8, r[1] - r[0], 3.25, 0.046);
+        addLine(blueCells, r[0], at + dir * 12, r[1], at + dir * 12, 0.15, false, 0, 0.058);
+      });
+    }
+  }
+  function buildLines() {
+    for (var i = 0; i < ROADS.length; i++) {
+      var r = ROADS[i];
+      for (var j = 0; j < ROADS.length - 1; j++) {
+        var a = ROADS[j] + CLEAR, b = ROADS[j + 1] - CLEAR;
+        if (b - a < 2) continue;
+        // 竖向道路
+        if (!inSeaSafe(r, (a + b) / 2)) { laneStrip('z', r, a, b, -1); laneStrip('z', r, a, b, 1); }
+        // 横向道路
+        if (!inSeaSafe((a + b) / 2, r)) { laneStrip('x', r, a, b, -1); laneStrip('x', r, a, b, 1); }
+      }
+    }
+  }
+  function buildCrossings() {
+    for (var i = 0; i < ROADS.length; i++) {
+      for (var j = 0; j < ROADS.length; j++) {
+        var x = ROADS[i], z = ROADS[j];
+        var sides = [-1, 1];
+        for (var s = 0; s < 2; s++) {
+          var zc = z + sides[s] * (HALF + 2.6);
+          if (!inSeaSafe(x - HALF + 1, zc) && !inSeaSafe(x + HALF - 1, zc)) {
+            for (var k = -7; k <= 7; k++) cell(whiteCells, x + k * 2.1, zc, 0.95, 3.2, 0.06);
+          }
+          var xc = x + sides[s] * (HALF + 2.6);
+          if (!inSeaSafe(xc, z - HALF + 1) && !inSeaSafe(xc, z + HALF - 1)) {
+            for (var k2 = -7; k2 <= 7; k2++) cell(whiteCells, xc, z + k2 * 2.1, 3.2, 0.95, 0.06);
+          }
+        }
+        var sig = (Math.abs(x) === 26 || Math.abs(z) === 26);
+        if (sig) {
+          var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          for (var d = 0; d < 4; d++) {
+            var dx = dirs[d][0], dz = dirs[d][1], rx = -dz, rz = dx;
+            var sx = x - dx * CLEAR + rx * 8.0, sz = z - dz * CLEAR + rz * 8.0;
+            if (inSeaSafe(sx, sz)) continue;
+            cell(whiteCells, sx, sz, dx === 0 ? 15.0 : 0.5, dx === 0 ? 0.5 : 15.0, 0.062);
+          }
+        }
+      }
+    }
+  }
+  function makeArrowTexture(kind) {
+    var cv = document.createElement('canvas'); cv.width = 96; cv.height = 256;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, 96, 256);
+    g.fillStyle = 'rgba(235,242,250,0.95)';
+    g.strokeStyle = 'rgba(235,242,250,0.95)'; g.lineWidth = 22; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (kind === 0) {
+      g.fillRect(38, 78, 20, 150);
+      g.beginPath(); g.moveTo(48, 22); g.lineTo(82, 100); g.lineTo(14, 100); g.closePath(); g.fill();
+    } else if (kind === 1) {
+      g.fillRect(46, 92, 22, 140);
+      g.beginPath(); g.moveTo(48, 30); g.lineTo(26, 86); g.lineTo(70, 86); g.closePath(); g.fill();
+      g.lineWidth = 20; g.beginPath(); g.moveTo(56, 118); g.lineTo(28, 118); g.lineTo(28, 76); g.stroke();
+      g.beginPath(); g.moveTo(28, 48); g.lineTo(8, 84); g.lineTo(48, 84); g.closePath(); g.fill();
+    } else {
+      g.fillRect(28, 92, 22, 140);
+      g.beginPath(); g.moveTo(48, 30); g.lineTo(70, 86); g.lineTo(26, 86); g.closePath(); g.fill();
+      g.lineWidth = 20; g.beginPath(); g.moveTo(40, 118); g.lineTo(68, 118); g.lineTo(68, 76); g.stroke();
+      g.beginPath(); g.moveTo(68, 48); g.lineTo(48, 84); g.lineTo(88, 84); g.closePath(); g.fill();
+    }
+    var tex = new T.CanvasTexture(cv); tex.anisotropy = 4; return tex;
+  }
+  function makeTextTexture(text, color) {
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
+    var g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96);
+    g.fillStyle = color || 'rgba(235,242,250,0.95)'; g.font = 'bold 62px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 52);
+    var tex = new T.CanvasTexture(cv); tex.anisotropy = 4; return tex;
+  }
+  function instFromCells(list, mat) {
+    if (!list.length) return null;
+    var inst = new T.InstancedMesh(unit, mat, list.length);
+    var dummy = new T.Object3D();
+    for (var i = 0; i < list.length; i++) {
+      var q = list[i];
+      dummy.position.set(q.x, q.y, q.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(q.w, 1, q.d); dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true; inst.frustumCulled = false; scene.add(inst);
+    return inst;
+  }
+  function buildArrows() {
+    var kinds = [[], [], []];
+    var texts = [];
+    for (var i = 0; i < ROADS.length; i++) {
+      for (var j = 0; j < ROADS.length; j++) {
+        var x = ROADS[i], z = ROADS[j];
+        if (!(Math.abs(x) === 26 || Math.abs(z) === 26)) continue;
+        var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (var d = 0; d < 4; d++) {
+          var dx = dirs[d][0], dz = dirs[d][1], rx = -dz, rz = dx;
+          var ax = x - dx * (CLEAR + 5.5), az = z - dz * (CLEAR + 5.5);
+          var lanes = [[2, 1], [6, 0], [10, 0], [14, 2]];
+          for (var li = 0; li < lanes.length; li++) {
+            var px = ax + rx * lanes[li][0], pz = az + rz * lanes[li][0];
+            if (inSeaSafe(px, pz)) continue;
+            kinds[lanes[li][1]].push({ x: px, z: pz, dx: dx, dz: dz });
+            if (lanes[li][0] === 14 && ((i + j) % 2 === 0) && busCorridorLane(px, pz)) {
+              texts.push({ x: px, z: pz, dx: dx, dz: dz });
+            }
+          }
+        }
+      }
+    }
+    var texs = [makeArrowTexture(0), makeArrowTexture(1), makeArrowTexture(2)];
+    var geo = new T.PlaneGeometry(1.8, 5.0);
+    for (var k = 0; k < 3; k++) {
+      if (!kinds[k].length) continue;
+      var mat = new T.MeshBasicMaterial({ map: texs[k], transparent: true, depthWrite: false, opacity: 0.86 });
+      var inst = new T.InstancedMesh(geo, mat, kinds[k].length);
+      var dummy = new T.Object3D();
+      for (var q = 0; q < kinds[k].length; q++) {
+        var item = kinds[k][q];
+        dummy.position.set(item.x, 0.068, item.z);
+        dummy.rotation.set(-Math.PI / 2, 0, Math.atan2(-item.dx, -item.dz), 'YXZ');
+        dummy.updateMatrix(); inst.setMatrixAt(q, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true; inst.frustumCulled = false; scene.add(inst);
+    }
+    if (texts.length) {
+      var tg = new T.PlaneGeometry(2.1, 4.6);
+      var tmat = new T.MeshBasicMaterial({ map: makeTextTexture('BUS', 'rgba(110,220,255,0.92)'), transparent: true, depthWrite: false, opacity: 0.85 });
+      var tinst = new T.InstancedMesh(tg, tmat, texts.length);
+      var dm = new T.Object3D();
+      for (var t = 0; t < texts.length; t++) {
+        var it = texts[t];
+        dm.position.set(it.x, 0.069, it.z);
+        dm.rotation.set(-Math.PI / 2, 0, Math.atan2(-it.dx, -it.dz), 'YXZ');
+        dm.updateMatrix(); tinst.setMatrixAt(t, dm.matrix);
+      }
+      tinst.instanceMatrix.needsUpdate = true; tinst.frustumCulled = false; scene.add(tinst);
+    }
+  }
+  function build() {
+    buildLines(); buildCrossings();
+    instFromCells(whiteCells, whiteMat);
+    instFromCells(yellowCells, yellowMat);
+    instFromCells(blueCells, blueMat);
+    buildArrows();
+  }
+  return { build: build };
+})();
+/* ============================================================================
+   公共公交系统：线路 / 时刻表 / 站台 / 乘客 / 乘坐 / 逃票 / 劫持 / 驾驶小游戏
+   ============================================================================ */
+var TRANSIT = (function () {
+  var ROUTE_DEFS = [
+    { code: 'B1', name: '银镜环线', color: 0x38c8ff, fare: 3, headway: 6, serviceStart: 330, serviceEnd: 1410,
+      speed: 11, lane: 13.6, dwell: 9, capacity: 34, brt: true,
+      waypoints: [[-130,-78],[-78,-78],[-26,-78],[26,-78],[78,-78],[130,-78],[130,78],[78,78],[26,78],[-26,78],[-78,78],[-130,78]],
+      stops: [{name:'桥西枢纽',at:0},{name:'赤陶台地',at:1},{name:'白鸥岛西',at:2},{name:'白鸥岛东',at:3},{name:'霓虹栈桥西',at:4},{name:'霓虹栈桥',at:5},{name:'港湾东站',at:6},{name:'霜鸦东',at:7},{name:'苔原泽北',at:8},{name:'苔原泽',at:9},{name:'霜鸦城',at:10},{name:'港湾西站',at:11}] },
+    { code: 'B2', name: '赤陶支线', color: 0x39ff88, fare: 1.5, headway: 10, serviceStart: 330, serviceEnd: 1350,
+      speed: 9, lane: 13.6, dwell: 7, capacity: 28, brt: false,
+      waypoints: [[-182,-182],[-130,-182],[-78,-182],[-78,-130],[-78,-78],[-130,-78],[-182,-78],[-182,-130]],
+      stops: [{name:'赤陶西',at:0},{name:'赤陶台地',at:1},{name:'白鸥南',at:2},{name:'白鸥岛',at:3},{name:'赤陶台地北',at:4},{name:'桥西',at:5},{name:'港湾西',at:6},{name:'赤陶码头',at:7}] },
+    { code: 'N1', name: '夜汐线', color: 0xff2d95, fare: 2, headway: 15, serviceStart: 1320, serviceEnd: 180,
+      speed: 9.5, lane: 13.6, dwell: 8, capacity: 28, brt: false,
+      waypoints: [[26,-26],[78,-26],[130,-26],[182,-26],[182,-78],[182,-130],[182,-182],[130,-182],[78,-182],[26,-182],[26,-130],[26,-78]],
+      stops: [{name:'霓虹南',at:0},{name:'霓虹栈桥',at:1},{name:'栈桥东',at:2},{name:'夜汐东',at:3},{name:'东岸口',at:4},{name:'霓虹仓库',at:5},{name:'霓虹北',at:6},{name:'栈桥北',at:7},{name:'夜汐北',at:8},{name:'白鸥东',at:9},{name:'白鸥岛东',at:10},{name:'白鸥东枢纽',at:11}] }
+  ];
+
+  var routes = [], routeByCode = {}, stationList = [], active = {};
+  var built = false, recT = 0, uiReady = false;
+  var uiEls = {};
+
+  function colorCss(hex) { return '#' + ('000000' + hex.toString(16)).slice(-6); }
+  function dist2(ax, az, bx, bz) { var dx = ax - bx, dz = az - bz; return dx * dx + dz * dz; }
+  function playerPos() { return player.inCar ? { x: player.inCar.x, z: player.inCar.z } : { x: player.pos.x, z: player.pos.z }; }
+
+  /* ---------- 线路几何 ---------- */
+  function buildRoute(def) {
+    var wp = def.waypoints.map(function (p) { return { x: p[0], z: p[1] }; });
+    var n = wp.length, corners = [];
+    for (var i = 0; i < n; i++) {
+      var p0 = wp[(i + n - 1) % n], p1 = wp[i], p2 = wp[(i + 1) % n];
+      var l1 = Math.hypot(p1.x - p0.x, p1.z - p0.z), l2 = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      var d1x = (p1.x - p0.x) / (l1 || 1), d1z = (p1.z - p0.z) / (l1 || 1);
+      var d2x = (p2.x - p1.x) / (l2 || 1), d2z = (p2.z - p1.z) / (l2 || 1);
+      var trim = Math.min(11, l1 * 0.35, l2 * 0.35);
+      corners.push({
+        at: p1, pin: { x: p1.x - d1x * trim, z: p1.z - d1z * trim }, pout: { x: p1.x + d2x * trim, z: p1.z + d2z * trim }
+      });
+    }
+    var pts = [], cum = [0], cornerS = [0];
+    function push(x, z) {
+      var last = pts[pts.length - 1];
+      var len = last ? Math.hypot(x - last.x, z - last.z) : 0;
+      pts.push({ x: x, z: z });
+      cum.push(cum[cum.length - 1] + len);
+    }
+    push(corners[0].pin.x, corners[0].pin.z);
+    for (var i2 = 0; i2 < n; i2++) {
+      var c = corners[i2];
+      // 入弯点 → 出弯点的二次贝塞尔
+      for (var t = 1; t <= 8; t++) {
+        var u = t / 8, uu = 1 - u;
+        var bx = uu * uu * c.pin.x + 2 * uu * u * c.at.x + u * u * c.pout.x;
+        var bz = uu * uu * c.pin.z + 2 * uu * u * c.at.z + u * u * c.pout.z;
+        push(bx, bz);
+      }
+      if (i2 < n - 1) {
+        push(corners[i2 + 1].pin.x, corners[i2 + 1].pin.z);
+        cornerS[i2 + 1] = cum[cum.length - 1];
+      } else {
+        push(corners[0].pin.x, corners[0].pin.z);
+      }
+    }
+    var route = {
+      code: def.code, name: def.name, color: def.color, fare: def.fare, headway: def.headway,
+      serviceStart: def.serviceStart, serviceEnd: def.serviceEnd, speed: def.speed, lane: def.lane,
+      dwell: def.dwell, capacity: def.capacity, brt: def.brt, def: def,
+      samples: pts, cum: cum, total: cum[cum.length - 1], stations: []
+    };
+    route.stations = def.stops.map(function (s, idx) {
+      return { route: route, idx: idx, name: s.name, at: s.at, s: cornerS[s.at], peds: [], slots: [null, null, null, null, null], spawnT: 1 + Math.random() * 3 };
+    });
+    // 站台位置
+    route.stations.forEach(function (st) {
+      var q = sampleRoute(route, st.s, route.lane + 4.9);
+      st.px = q.x; st.pz = q.z; st.tx = q.tx; st.tz = q.tz; st.tangentYaw = Math.atan2(q.tx, q.tz);
+      st.faceX = q.tz; st.faceZ = -q.tx; st.faceYaw = Math.atan2(q.tz, -q.tx);
+      stationList.push(st);
+    });
+    // 时刻参数
+    route.arrOffset = []; route.legDist = []; route.legT = [];
+    var tm = 0;
+    for (var k = 0; k < route.stations.length; k++) {
+      route.arrOffset[k] = tm;
+      tm += route.dwell;
+      var nk = (k + 1) % route.stations.length;
+      var dist = (route.stations[nk].s - route.stations[k].s + route.total) % route.total;
+      route.legDist[k] = dist; route.legT[k] = dist / route.speed;
+      tm += route.legT[k];
+    }
+    route.cycle = tm;
+    routes.push(route); routeByCode[route.code] = route;
+    return route;
+  }
+
+  function sampleRoute(route, s, extra) {
+    s = ((s % route.total) + route.total) % route.total;
+    var cum = route.cum, lo = 0, hi = cum.length - 1;
+    while (lo + 1 < hi) { var mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid; }
+    var a = route.samples[lo], b = route.samples[Math.min(lo + 1, route.samples.length - 1)];
+    var seg = cum[lo + 1] - cum[lo]; var u = seg > 0 ? (s - cum[lo]) / seg : 0;
+    var tx = seg > 0 ? (b.x - a.x) / seg : 1, tz = seg > 0 ? (b.z - a.z) / seg : 0;
+    var len = Math.hypot(tx, tz) || 1; tx /= len; tz /= len;
+    var off = extra || 0;
+    return { x: a.x + (b.x - a.x) * u - tz * off, z: a.z + (b.z - a.z) * u + tx * off, tx: tx, tz: tz, yaw: Math.atan2(tx, tz), s: s };
+  }
+
+  /* ---------- 时刻表 ---------- */
+  function serviceBounds(route, day) {
+    var start = day * 1440 + route.serviceStart;
+    var end = day * 1440 + (route.serviceEnd >= route.serviceStart ? route.serviceEnd : route.serviceEnd + 1440);
+    return { start: start, end: end };
+  }
+  function forEachDeparture(route, now, cb) {
+    var day = Math.floor(now / 1440);
+    for (var d = day - 1; d <= day + 1; d++) {
+      var b = serviceBounds(route, d);
+      for (var dep = b.start; dep <= b.end + 0.001; dep += route.headway) {
+        if (cb(dep) === false) return;
+      }
+    }
+  }
+  function nextArrival(route, stationIdx, now) {
+    var best = Infinity;
+    forEachDeparture(route, now + route.cycle, function (dep) {
+      var arr = dep + route.arrOffset[stationIdx];
+      if (arr >= now - 0.3 && arr < best) best = arr;
+    });
+    return best === Infinity ? null : Math.max(0, best - now);
+  }
+  function phaseInfo(route, phase) {
+    phase = ((phase % route.cycle) + route.cycle) % route.cycle;
+    var n = route.stations.length;
+    for (var k = 0; k < n; k++) {
+      var a = route.arrOffset[k], stopEnd = a + route.dwell;
+      if (phase < stopEnd) {
+        return { state: 'stop', stationIdx: k, stopTime: phase - a, remain: stopEnd - phase, s: route.stations[k].s, legT: 0, legTime: 0 };
+      }
+      var moveEnd = stopEnd + route.legT[k];
+      if (phase < moveEnd) {
+        var t = phase - stopEnd;
+        return { state: 'moving', stationIdx: (k + 1) % n, from: k, legT: t, legTime: route.legT[k],
+          s: (route.stations[k].s + t * route.speed) % route.total };
+      }
+    }
+    return { state: 'stop', stationIdx: 0, stopTime: 0, remain: route.dwell, s: route.stations[0].s, legT: 0, legTime: 0 };
+  }
+
+  /* ---------- 视觉：站牌、候车亭、线路牌 ---------- */
+  var labelCache = {};
+  function makeLabelTexture(text, bg, fg) {
+    var key = text + '|' + bg + '|' + fg;
+    if (labelCache[key]) return labelCache[key];
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, 512, 128);
+    g.fillStyle = bg; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 4;
+    var r = 22;
+    g.beginPath(); g.moveTo(r, 4); g.lineTo(508 - r, 4); g.quadraticCurveTo(508, 4, 508, 4 + r);
+    g.lineTo(508, 124 - r); g.quadraticCurveTo(508, 124, 508 - r, 124); g.lineTo(r, 124);
+    g.quadraticCurveTo(4, 124, 4, 124 - r); g.lineTo(4, 4 + r); g.quadraticCurveTo(4, 4, r, 4); g.closePath();
+    g.fill(); g.stroke();
+    g.fillStyle = fg; g.font = 'bold 62px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 256, 68);
+    var tex = new T.CanvasTexture(cv); tex.anisotropy = 4; labelCache[key] = tex; return tex;
+  }
+  function makeLabelSprite(text, bg, fg, w, h) {
+    var mat = new T.SpriteMaterial({ map: makeLabelTexture(text, bg, fg), transparent: true, depthWrite: false });
+    var spr = new T.Sprite(mat); spr.scale.set(w || 4.2, h || 1.05, 1); return spr;
+  }
+  var stationBuilt = false;
+  function buildStations() {
+    if (stationBuilt) return; stationBuilt = true;
+    var concrete = new T.MeshStandardMaterial({ color: 0x1d2a3e, roughness: 0.82, metalness: 0.18 });
+    var glass = new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.14, side: T.DoubleSide, depthWrite: false });
+    var dark = new T.MeshStandardMaterial({ color: 0x0b1424, roughness: 0.5, metalness: 0.5 });
+    stationList.forEach(function (st) {
+      var g = new T.Group(); g.position.set(st.px, 0, st.pz); g.rotation.y = st.tangentYaw;
+      var slab = new T.Mesh(new T.BoxGeometry(2.3, 0.08, 6.6), concrete); slab.position.set(0, 0.08, 0); slab.receiveShadow = true; g.add(slab);
+      var edge = new T.Mesh(new T.BoxGeometry(0.09, 0.03, 6.4), new T.MeshBasicMaterial({ color: st.route.color })); edge.position.set(1.12, 0.13, 0); g.add(edge);
+      // 候车亭（靠路外侧）
+      var roof = new T.Mesh(new T.BoxGeometry(2.0, 0.08, 4.6), dark); roof.position.set(-0.35, 2.6, 0); g.add(roof);
+      for (var pz = -1; pz <= 1; pz += 2) {
+        var post = new T.Mesh(new T.BoxGeometry(0.09, 2.5, 0.09), dark); post.position.set(-1.05, 1.32, pz * 2.0); g.add(post);
+      }
+      var back = new T.Mesh(new T.BoxGeometry(0.05, 1.4, 4.2), glass); back.position.set(-1.05, 1.5, 0); g.add(back);
+      var bench = new T.Mesh(new T.BoxGeometry(0.5, 0.08, 2.4), concrete); bench.position.set(-0.55, 0.56, 0); g.add(bench);
+      var signPost = new T.Mesh(new T.BoxGeometry(0.07, 2.9, 0.07), dark); signPost.position.set(0.6, 1.52, -2.9); g.add(signPost);
+      var spr = makeLabelSprite(st.route.code + ' ' + st.name, 'rgba(5,13,24,0.88)', colorCss(st.route.color), 4.3, 1.08);
+      spr.position.set(0, 3.30, 0); g.add(spr);
+      var poleSpr = makeLabelSprite(st.route.code, colorCss(st.route.color), '#041018', 1.0, 0.5);
+      poleSpr.position.set(0.6, 2.65, -2.9); g.add(poleSpr);
+      scene.add(g);
+      st.group = g;
+    });
+  }
+
+  /* ---------- 候车人 ---------- */
+  function removePedNow(p) {
+    if (!p || p.gone) return;
+    p.gone = true;
+    scene.remove(p.group);
+    var si = shootables.indexOf(p.group); if (si >= 0) shootables.splice(si, 1);
+    var pi = peds.indexOf(p); if (pi >= 0) peds.splice(pi, 1);
+    if (p.station) {
+      var qi = p.station.peds.indexOf(p); if (qi >= 0) p.station.peds.splice(qi, 1);
+      if (p.slot !== undefined) p.station.slots[p.slot] = null;
+    }
+  }
+  function onPedRemoved(p) {
+    if (!p) return;
+    if (p.station) {
+      var qi = p.station.peds.indexOf(p); if (qi >= 0) p.station.peds.splice(qi, 1);
+      if (p.slot !== undefined) p.station.slots[p.slot] = null;
+    }
+  }
+  function spawnWaiter(st) {
+    if (st.peds.length >= 5 || peds.length >= 52) return null;
+    var slot = -1;
+    for (var s = 0; s < 5; s++) { if (!st.slots[s]) { slot = s; break; } }
+    if (slot < 0) return null;
+    var off = -1.6 + slot * 0.8;
+    var px = st.px + st.tx * off + st.faceX * 0.2, pz = st.pz + st.tz * off + st.faceZ * 0.2;
+    var h = makeHuman({ top: pedTops[randInt(0, pedTops.length - 1)], pants: 0x1a2030, skin: [0xd8a37c, 0xb9825a, 0xf0c39b][randInt(0, 2)], visor: NEON[randInt(0, 5)] });
+    h.group.position.set(px, GROUND_Y + 0.02, pz);
+    h.group.rotation.y = st.faceYaw;
+    scene.add(h.group);
+    var p = {
+      kind: 'ped', group: h.group, human: h, pos: new T.Vector3(px, GROUND_Y + 0.16, pz),
+      home: { x: px, z: pz }, blockX: 0, blockZ: 0, yaw: st.faceYaw, dir: st.faceYaw, t: 1, flee: 0,
+      dead: false, deadT: 0, speed: 0, cross: null, crossT: 99, mode: 'bus_wait',
+      station: st, slot: slot, waitT: rand(0, 6), boardBus: null, boardT: 0
+    };
+    h.group.userData.entity = { kind: 'ped', ref: p };
+    peds.push(p); shootables.push(h.group); st.peds.push(p); st.slots[slot] = p;
+    return p;
+  }
+  function spawnAlighter(st) {
+    if (peds.length >= 62) return null;
+    var before = peds.length; spawnPed(); if (peds.length === before) return null;
+    var p = peds[peds.length - 1];
+    var px = st.px + st.faceX * (1.2 + Math.random()) + st.tx * rand(-1.6, 1.6);
+    var pz = st.pz + st.faceZ * (1.2 + Math.random()) + st.tz * rand(-1.6, 1.6);
+    var res = resolveCircle(px, pz, 0.5);
+    p.mode = 'walk'; p.home = { x: res.x, z: res.z }; p.cross = null; p.crossT = rand(2, 6); p.flee = 0; p.t = rand(1, 2);
+    p.yaw = p.dir = rand(0, TAU);
+    p.pos.set(res.x, GROUND_Y, res.z); p.group.position.set(res.x, GROUND_Y, res.z); p.group.rotation.set(0, p.yaw, 0);
+    var bx = 0, bz = 0, bd = 1e9;
+    for (var i = 0; i < BLOCKS.length; i++) {
+      var ddx = BLOCKS[i] - res.x, ddz = BLOCKS[i] - res.z;
+      if (ddx * ddx < bd) { bd = ddx * ddx; bx = BLOCKS[i]; }
+    }
+    bd = 1e9;
+    for (var j = 0; j < BLOCKS.length; j++) {
+      var dz2 = BLOCKS[j] - res.z; if (dz2 * dz2 < bd) { bd = dz2 * dz2; bz = BLOCKS[j]; }
+    }
+    p.blockX = bx; p.blockZ = bz;
+    return p;
+  }
+  function updateWaitingPed(p, dt, playing) {
+    if (p.mode === 'boarding') {
+      p.boardT += dt;
+      var b = p.boardBus;
+      if (!b || !b.c) { p.mode = 'bus_wait'; p.boardBus = null; return; }
+      var c = b.c;
+      var rx = -Math.cos(c.yaw), rz = Math.sin(c.yaw);
+      var doorX = c.x + rx * (c.spec.width / 2 + 0.9), doorZ = c.z + rz * (c.spec.width / 2 + 0.9);
+      var dx = doorX - p.pos.x, dz = doorZ - p.pos.z, dd = Math.hypot(dx, dz);
+      p.yaw = Math.atan2(dx, dz); p.dir = p.yaw;
+      if (dd > 0.2) {
+        var step = Math.min(dd, 4.2 * dt);
+        p.pos.x += dx / dd * step; p.pos.z += dz / dd * step;
+      }
+      if (p.pos.y > GROUND_Y) p.pos.y = Math.max(GROUND_Y, p.pos.y - dt * 1.6);
+      p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
+      animHuman(p.human, true, dt, 7.5);
+      if (dd < 0.55 || p.boardT > 1.6) {
+        b.occ = Math.min(b.route.capacity, (b.occ || 0) + 1);
+        floatFare(c.x, 2.6, c.z, '+$' + (b.route.fare % 1 === 0 ? b.route.fare : b.route.fare.toFixed(1)), colorCss(b.route.color));
+        removePedNow(p);
+      }
+      return;
+    }
+    if (p.mode !== 'bus_wait') return;
+    if (!playing) return;
+    var st = p.station; if (!st) return;
+    p.waitT += dt;
+    var off = -1.6 + p.slot * 0.8;
+    var sx = st.px + st.tx * off + st.faceX * 0.2, sz = st.pz + st.tz * off + st.faceZ * 0.2;
+    var ddx = sx - p.pos.x, ddz = sz - p.pos.z, d2 = Math.hypot(ddx, ddz);
+    var moving = false;
+    if (d2 > 0.08) {
+      var stp = Math.min(d2, 1.3 * dt); p.pos.x += ddx / d2 * stp; p.pos.z += ddz / d2 * stp; moving = true;
+    }
+    p.pos.y = GROUND_Y + 0.02;
+    p.yaw = angLerp(p.yaw, st.faceYaw, 1 - Math.exp(-8 * dt));
+    p.group.position.set(p.pos.x, p.pos.y, p.pos.z); p.group.rotation.y = p.yaw;
+    animHuman(p.human, moving, dt, 5.5);
+    if (!moving) {
+      p.human.armR.rotation.x = -1.05 + Math.sin(performance.now() * 0.0021 + p.slot) * 0.06;
+      p.human.elbowR.rotation.x = -0.95;
+      p.human.armL.rotation.x = 0.05;
+    }
+  }
+
+  /* ---------- 公交实体 ---------- */
+  function makeBus(route, dep) {
+    var b = {
+      key: route.code + '@' + dep.toFixed(3), route: route, dep: dep, extraDwell: 0,
+      occ: Math.floor(Math.random() * Math.min(10, route.capacity * 0.3)),
+      c: null, info: null, doorsOpen: false, lastStop: -1, boardCool: 1.0, gone: false, keep: false
+    };
+    return b;
+  }
+  function makeBusCar(b) {
+    var p = sampleRoute(b.route, b.info.s, b.route.lane);
+    var c = createCar(p.x, p.z, p.yaw, b.route.color, '公交 ' + b.route.code + ' · ' + b.route.name, 'bus', 'bus');
+    c.isBus = true; c.__transitBus = b; c.ai = null; c.mode = 'bus';
+    c.speed = b.info.state === 'moving' ? b.route.speed : 0; c.vx = 0; c.vz = 0;
+    c.fuel = 0; c.fuelMax = 0; c.fuelType = 'human'; c.health = 100; c.damage = { engine: 0, tires: 0, trans: 0 };
+    var badge = makeLabelSprite(b.route.code + ' ' + b.route.name, colorCss(b.route.color), '#041018', 4.0, 1.0);
+    badge.position.set(0, 3.35, 0.2); c.group.add(badge);
+    b.c = c; b.badge = badge;
+    return c;
+  }
+  function despawnMesh(b) {
+    if (!b.c) return;
+    var c = b.c;
+    if (player.inCar === c) return;
+    scene.remove(c.group);
+    var si = shootables.indexOf(c.group); if (si >= 0) shootables.splice(si, 1);
+    var ci = cars.indexOf(c); if (ci >= 0) cars.splice(ci, 1);
+    b.c = null; b.badge = null;
+  }
+  function visibleBusCount(route) {
+    var n = 0;
+    for (var k in active) { var b = active[k]; if (b.c && !b.gone && b.route === route) n++; }
+    return n;
+  }
+  function reconcile(now) {
+    var alive = {};
+    routes.forEach(function (route) {
+      forEachDeparture(route, now, function (dep) {
+        if (now >= dep - 0.01 && now < dep + route.cycle) {
+          var key = route.code + '@' + dep.toFixed(3);
+          alive[key] = true;
+          if (!active[key]) active[key] = makeBus(route, dep);
+        }
+      });
+    });
+    for (var key in active) {
+      if (alive[key]) continue;
+      var b = active[key];
+      if (b === (player.busRide && player.busRide.bus)) continue;
+      if (b === (player.busDrive && player.busDrive.bus)) continue;
+      if (b.c && player.inCar === b.c) continue;
+      if (b.c) despawnMesh(b);
+      delete active[key];
+    }
+  }
+  function stoppedBusAt(st) {
+    for (var k in active) {
+      var b = active[k];
+      if (!b.c || !b.info || b.route !== st.route) continue;
+      if (b.info.state !== 'stop') continue;
+      if (b.route.stations[b.info.stationIdx] !== st) continue;
+      if (Math.hypot(b.c.x - st.px, b.c.z - st.pz) < 26) return b;
+    }
+    return null;
+  }
+  function nearestTransitBus(r) {
+    var pp = playerPos(), best = null, bd = r * r;
+    for (var k in active) {
+      var b = active[k]; if (!b.c) continue;
+      var d = dist2(b.c.x, b.c.z, pp.x, pp.z); if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+  function nearestStation(r) {
+    var pp = playerPos(), best = null, bd = r * r;
+    for (var i = 0; i < stationList.length; i++) {
+      var st = stationList[i];
+      var d = dist2(st.px, st.pz, pp.x, pp.z);
+      if (d < bd) { bd = d; best = st; }
+    }
+    return best;
+  }
+
+  /* ---------- 乘坐 / 司机 / 劫持 ---------- */
+  function etaLabel(st) { var e = nextArrival(st.route, st.idx, gameMinutes); return e === null ? '—' : (Math.ceil(e) + ' 分钟'); }
+  function boardBus(b, evade) {
+    if (!b || !b.c || !b.info || b.info.state !== 'stop') { toast('公交车还没停稳', 1500); return false; }
+    if (player.inCar) return false;
+    var route = b.route;
+    if (!evade) {
+      if (player.money < route.fare) { toast('现金不足 · 按 H 可以逃票', 1800); return false; }
+      player.money -= route.fare; updateHud();
+    } else {
+      if (Math.random() < 0.35) { addWanted(1, true); toast('司机发现你逃票，记下了你的样子 · 通缉 +1', 2200); }
+      else toast('你混上了车，没买票', 1600);
+    }
+    player.busRide = { bus: b, route: route, boardedAt: gameMinutes, bell: false, paid: !evade };
+    player.busWait = null;
+    player.inCar = b.c; b.c.mode = 'bus';
+    b.occ = Math.min(route.capacity, (b.occ || 0) + 1);
+    b.extraDwell += 0.7;
+    playerObj.group.visible = false;
+    player.vx = player.vz = 0;
+    input.keys = {}; input.joy.x = 0; input.joy.y = 0; input.firing = false; input.aimTouch = false; input.sprintTouch = false;
+    if (typeof sfxEnter === 'function') sfxEnter();
+    var nextSt = route.stations[b.info.stationIdx];
+    toast('已上车 · ' + route.code + ' ' + route.name + ' · ' + (b.info.state === 'stop' ? '当前站 ' : '下一站 ') + nextSt.name, 2200);
+    syncBody(); updateHud(); return true;
+  }
+  function alightBus() {
+    var ride = player.busRide; if (!ride) return false;
+    var b = ride.bus, c = b.c;
+    if (!c || !b.info || b.info.state !== 'stop') { toast('车辆行驶中 · 到站停稳后再下车（H 拉铃）', 2000); return false; }
+    var st = b.route.stations[b.info.stationIdx];
+    var ix = st.px + st.faceX * 1.1 + st.tx * 0.3, iz = st.pz + st.faceZ * 1.1 + st.tz * 0.3;
+    var chosen = resolveCircle(ix, iz, 0.6);
+    player.pos.set(chosen.x, GROUND_Y, chosen.z);
+    player.vx = player.vz = 0; player.vy = 0; player.onGround = true; player.yaw = st.faceYaw;
+    playerObj.group.visible = true; playerObj.group.position.copy(player.pos); playerObj.group.rotation.y = player.yaw;
+    player.inCar = null; player.busRide = null;
+    b.occ = Math.max(0, (b.occ || 1) - 1);
+    if (typeof sfxClick === 'function') sfxClick();
+    syncBody(); updateHud(); toast('已下车 · ' + st.name, 1800); return true;
+  }
+  function ringBell() {
+    var r = player.busRide; if (!r) return false;
+    r.bell = true;
+    if (typeof sfxTone === 'function') { sfxTone(1320, 0.16, 'sine', 0.16); sfxTone(990, 0.2, 'sine', 0.13); }
+    toast('叮——已按铃，到站停车', 1600); return true;
+  }
+  function scatterFleeing(bus, count) {
+    for (var i = 0; i < count; i++) {
+      if (peds.length >= 64) break;
+      var before = peds.length; spawnPed(); if (peds.length === before) break;
+      var p = peds[peds.length - 1];
+      var a = Math.random() * TAU, rr = 2.5 + Math.random() * 3;
+      var px = bus.c.x + Math.sin(a) * rr, pz = bus.c.z + Math.cos(a) * rr;
+      var res = resolveCircle(px, pz, 0.5);
+      p.mode = 'walk'; p.flee = 6 + Math.random() * 2; p.dead = false; p.cross = null;
+      p.home = { x: res.x, z: res.z }; p.pos.set(res.x, GROUND_Y, res.z);
+      p.yaw = p.dir = Math.atan2(-Math.sin(a), -Math.cos(a));
+      p.group.position.set(res.x, GROUND_Y, res.z); p.group.rotation.set(0, p.yaw, 0);
+    }
+  }
+  function hijack() {
+    if (state !== 'playing') return false;
+    var bus = null;
+    if (player.busRide) bus = player.busRide.bus;
+    else if (player.busDrive) { toast('你已经在驾驶这辆车了', 1400); return false; }
+    else if (!player.inCar) {
+      var st = nearestStation(9);
+      if (st) bus = stoppedBusAt(st);
+      if (!bus) bus = nearestTransitBus(11);
+    }
+    if (!bus || !bus.c) { toast('附近没有可劫持的公交车', 1500); return false; }
+    var c = bus.c, route = bus.route;
+    if (player.busRide) { player.busRide = null; }
+    player.busWait = null;
+    c.mode = 'player'; c.ai = null; c.speed = 0; c.vx = c.vz = 0; c.steer = 0; c.roll = 0; c.pitch = 0; c.hitCd = 0;
+    player.inCar = c;
+    playerObj.group.visible = false;
+    player.vx = player.vz = 0;
+    input.keys = {}; input.joy.x = 0; input.joy.y = 0; input.firing = false; input.aimTouch = false; input.sprintTouch = false;
+    bus.doorsOpen = false; bus.boardCool = 999; bus.keep = true;
+    var n = Math.min(bus.occ || 0, 5); bus.occ = 0;
+    scatterFleeing(bus, n);
+    // 找线路上最近的站
+    var s = nearestS(route, c.x, c.z); bus.driveS = s;
+    var bestIdx = 0, bestD = 1e9;
+    for (var i = 0; i < route.stations.length; i++) {
+      var d = ((route.stations[i].s - s + route.total) % route.total);
+      if (d < bestD) { bestD = d; bestIdx = i; }
+    }
+    player.busDrive = { bus: bus, nextStopIdx: bestIdx, doorsOpen: false, scoreSum: 0, stops: 0, lastScore: 0,
+      arrived: false, expectedArrival: gameMinutes + Math.max(12, bestD / (route.speed * 0.9) + 8), distToStop: bestD };
+    addWanted(3, true);
+    TRAFFIC.addHazard(c.x, c.z, 18, 8, 30);
+    if (typeof sfxTone === 'function') { sfxTone(90, 0.42, 'sawtooth', 0.22, 55); sfxCrash(); }
+    toast('劫持公交！乘客惊慌逃离 · 通缉 +3', 2600);
+    syncBody(); updateHud();
+    return true;
+  }
+  function closeDoors(advance) {
+    var d = player.busDrive; if (!d) return;
+    var c = player.inCar, route = d.bus.route;
+    d.doorsOpen = false; d.bus.doorsOpen = false;
+    if (advance) {
+      d.nextStopIdx = (d.nextStopIdx + 1) % route.stations.length;
+      var q = sampleRoute(route, route.stations[d.nextStopIdx].s);
+      var dist = c ? Math.hypot(c.x - q.x, c.z - q.z) : 0;
+      d.expectedArrival = gameMinutes + Math.max(9, dist / (route.speed * 0.85) + 6);
+      d.arrived = false;
+    }
+  }
+  function toggleDoors() {
+    var d = player.busDrive; if (!d) return false;
+    var c = player.inCar, route = d.bus.route;
+    if (d.doorsOpen) {
+      closeDoors(true);
+      toast('车门已关 · 开往 ' + route.stations[d.nextStopIdx].name, 1700);
+      if (typeof sfxClick === 'function') sfxClick();
+      updateHud(); return true;
+    }
+    if (!d.arrived) { toast('需在站台停稳后再开门', 1600); return true; }
+    var st = route.stations[d.nextStopIdx];
+    d.doorsOpen = true; d.bus.doorsOpen = true;
+    var dev = Math.abs(gameMinutes - d.expectedArrival);
+    var score = dev <= 10 ? 100 : (dev <= 25 ? 65 : 25);
+    d.lastScore = score; d.scoreSum += score; d.stops++;
+    var boarded = 0;
+    for (var i = st.peds.length - 1; i >= 0 && boarded < 2; i--) {
+      var p = st.peds[i]; if (p.dead || p.mode !== 'bus_wait') continue;
+      removePedNow(p); boarded++;
+    }
+    if (boarded > 0) {
+      player.money += boarded * route.fare;
+      floatFare(c.x, 2.7, c.z, '+$' + (boarded * route.fare), colorCss(route.color));
+      d.bus.occ = Math.min(route.capacity, (d.bus.occ || 0) + boarded);
+    }
+    for (var a = 0; a < 2; a++) if (Math.random() < 0.7) spawnAlighter(st);
+    toast('开门 · ' + st.name + ' · 准点评分 ' + score + ' 分 · 均分 ' + Math.round(d.scoreSum / d.stops), 2400);
+    if (typeof sfxTone === 'function') { sfxTone(660, 0.12, 'sine', 0.12); }
+    updateHud(); return true;
+  }
+  function nearestS(route, x, z) {
+    var best = 0, bd = 1e18, step = Math.max(1, Math.floor(route.samples.length / 120));
+    for (var i = 0; i < route.samples.length; i += step) {
+      var q = route.samples[i], d = dist2(q.x, q.z, x, z);
+      if (d < bd) { bd = d; best = route.cum[i]; }
+    }
+    return best;
+  }
+  function updateBusDrive(dt) {
+    var d = player.busDrive; if (!d) return;
+    var c = player.inCar; if (!c || c !== d.bus.c) { player.busDrive = null; return; }
+    var route = d.bus.route;
+    if (route.brt && typeof TRAFFIC.requestPriority === 'function') {
+      var sig = TRAFFIC.signalAheadForCar(c);
+      if (sig && sig.sig && sig.state === 'green' && sig.left > 0.5 && sig.left < 3.2 && sig.ahead < 55) {
+        var axis = Math.abs(Math.sin(c.yaw)) > Math.abs(Math.cos(c.yaw)) ? 'ew' : 'ns';
+        TRAFFIC.requestPriority(sig.node, axis, trafficClock);
+      }
+    }
+    var st = route.stations[d.nextStopIdx];
+    var q = sampleRoute(route, st.s);
+    var dist = Math.hypot(c.x - q.x, c.z - q.z);
+    d.distToStop = dist;
+    if (d.doorsOpen) {
+      if (Math.abs(c.speed) > 2.6) {
+        closeDoors(true); toast('车速过快，车门自动关闭', 1500);
+      } else {
+        d.arrived = dist < 22 && Math.abs(c.speed) < 2.4;
+      }
+    } else {
+      d.arrived = dist < 15 && Math.abs(c.speed) < 2.2;
+    }
+  }
+  function onPlayerExitVehicle(c) {
+    if (player.busRide && player.busRide.bus && player.busRide.bus.c === c) player.busRide = null;
+    if (player.busDrive && player.busDrive.bus && player.busDrive.bus.c === c) {
+      var b = player.busDrive.bus;
+      player.busDrive = null;
+      b.keep = false; b.doorsOpen = false;
+      if (active[b.key] === b) delete active[b.key];
+      if (c.isBus) c.__transitBus = null;
+    }
+  }
+
+  /* ---------- 交通事件钩子 ---------- */
+  function onBusAttacked(c, dmg) {
+    if (!c || !c.isBus) return;
+    if (c.__busAttackedToast) return;
+    c.__busAttackedToast = true;
+    addWanted(4, true);
+    TRAFFIC.addHazard(c.x, c.z, 18, 8, 30);
+    toast('袭击公交车！满车目击者报警 · 通缉 +4', 2400);
+  }
+  function onBusWrecked(c) {
+    if (!c || !c.isBus) return;
+    var b = c.__transitBus;
+    if (b) { b.occ = 0; b.doorsOpen = false; b.gone = true; b.keep = false; c.__transitBus = null; }
+    if (!c.__busWreckedToast) {
+      c.__busWreckedToast = true;
+      toast('银镜快讯：公交车遭破坏，区域舆论哗然 · 声望下降', 2800);
+      addWanted(1, true);
+    }
+  }
+
+  /* ---------- 每帧更新 ---------- */
+  function updateWorld(dt, playing) {
+    if (!built) init();
+    if (!playing && state !== 'playing') return;
+    recT += dt;
+    if (recT > 0.35) { recT = 0; reconcile(gameMinutes); }
+    var pp = playerPos();
+    // 站台候车人
+    for (var si = 0; si < stationList.length; si++) {
+      var st = stationList[si];
+      var sd = Math.hypot(st.px - pp.x, st.pz - pp.z);
+      if (sd > 150) {
+        if (st.peds.length) {
+          var copy = st.peds.slice();
+          for (var ci = 0; ci < copy.length; ci++) {
+            var cp = copy[ci];
+            if (cp && !cp.dead && (cp.mode === 'bus_wait' || cp.mode === 'boarding')) removePedNow(cp);
+          }
+        }
+        continue;
+      }
+      if (state === 'playing') {
+        st.spawnT -= dt;
+        if (st.spawnT <= 0 && sd < 115 && st.peds.length < 5 && peds.length < 52) {
+          spawnWaiter(st); st.spawnT = rand(2.4, 5.5);
+        }
+      }
+    }
+    for (var key in active) {
+      var b = active[key];
+      if (b.gone) continue;
+      if (b === (player.busDrive && player.busDrive.bus) && player.inCar === b.c) {
+        updateBusDrive(dt);
+        continue;
+      }
+      var wasStop = b.info && b.info.state === 'stop';
+      b.extraDwell = Math.max(0, b.extraDwell - dt * (wasStop ? 1.0 : 0.45));
+      var info = phaseInfo(b.route, gameMinutes - b.dep - b.extraDwell);
+      b.info = info;
+      var inUse = (player.busRide && player.busRide.bus === b) || (!!player.inCar && player.inCar === b.c);
+      if (!b.c) {
+        if (state !== 'playing' || inUse) continue;
+        var qv = sampleRoute(b.route, info.s, b.route.lane);
+        var dv = Math.hypot(qv.x - pp.x, qv.z - pp.z);
+        if (dv < 175) {
+          var canMake = visibleBusCount(b.route) < 4;
+          if (!canMake) {
+            // 优先让离玩家最近的公交实体化：替换掉同线最远的一辆
+            var far = null, fd = 0;
+            for (var vk in active) {
+              var ob = active[vk];
+              if (!ob.c || ob.route !== b.route || ob === b || player.inCar === ob.c) continue;
+              var od = dist2(ob.c.x, ob.c.z, pp.x, pp.z);
+              if (od > fd) { fd = od; far = ob; }
+            }
+            if (far && dv * dv < fd - 225) { despawnMesh(far); canMake = true; }
+          }
+          if (canMake) { makeBusCar(b); }
+        }
+      }
+      if (!b.c) continue;
+      var c = b.c;
+      if (!(player.busDrive && player.busDrive.bus === b)) {
+        var p = sampleRoute(b.route, info.s, b.route.lane);
+        c.x = p.x; c.z = p.z; c.yaw = p.yaw;
+        c.speed = info.state === 'moving' ? b.route.speed : 0;
+        c.vx = 0; c.vz = 0; c.braking = info.state === 'stop'; c.steer = 0; c.roll = 0; c.pitch = 0;
+        b.doorsOpen = info.state === 'stop' && info.stopTime > 0.8 && info.remain > 0.9;
+      }
+      if (info.state === 'stop') {
+        var station = b.route.stations[info.stationIdx];
+        if (b.lastStop !== info.stationIdx) {
+          b.lastStop = info.stationIdx; b.boardCool = 0.7;
+          if (b.occ > 0 && Math.hypot(station.px - pp.x, station.pz - pp.z) < 115) {
+            var na = Math.min(b.occ, 1 + Math.floor(Math.random() * Math.min(3, b.occ)));
+            b.occ -= na;
+            for (var ai2 = 0; ai2 < Math.min(na, 2); ai2++) spawnAlighter(station);
+          }
+        }
+        if (b.boardCool > 0) b.boardCool -= dt;
+        if (b.doorsOpen && b.boardCool <= 0 && b.occ < b.route.capacity && peds.length < 58) {
+          var cand = null, candIdx = -1;
+          for (var wi = 0; wi < station.peds.length; wi++) {
+            var wp = station.peds[wi];
+            if (wp && !wp.dead && wp.mode === 'bus_wait') { cand = wp; candIdx = wi; break; }
+          }
+          if (cand) {
+            station.peds.splice(candIdx, 1);
+            if (cand.slot !== undefined) station.slots[cand.slot] = null;
+            cand.mode = 'boarding'; cand.boardBus = b; cand.boardT = 0;
+            b.boardCool = 1.25; b.extraDwell += 1.25;
+          }
+        }
+      } else {
+        b.lastStop = -1;
+      }
+      if (!inUse && state === 'playing' && Math.hypot(c.x - pp.x, c.z - pp.z) > 245) {
+        despawnMesh(b); continue;
+      }
+      // 候车自动上车：车停稳即上（无需再点一次）
+      if (player.busWait && !player.inCar && state === 'playing' && !player.busRide) {
+        var wst = nearestStation(12.5);
+        if (wst !== player.busWait) { player.busWait = null; }
+        else {
+          var wb = stoppedBusAt(wst);
+          if (wb && wb.info && wb.info.state === 'stop' && player.money >= wb.route.fare) boardBus(wb, false);
+        }
+      }
+      // BRT 信号优先
+      if (b.route.brt && info.state === 'moving' && typeof TRAFFIC.requestPriority === 'function' && b.c) {
+        var sig = TRAFFIC.signalAheadForCar({ x: c.x, z: c.z, yaw: c.yaw });
+        if (sig && sig.sig && sig.state === 'green' && sig.left > 0.4 && sig.left < 3.2 && sig.ahead < 60) {
+          var axis = Math.abs(Math.sin(c.yaw)) > Math.abs(Math.cos(c.yaw)) ? 'ew' : 'ns';
+          TRAFFIC.requestPriority(sig.node, axis, trafficClock);
+        }
+      }
+    }
+  }
+
+  /* ---------- 交互与 UI ---------- */
+  function promptText() {
+    if (state !== 'playing') return '';
+    var touch = typeof isTouch === 'function' && isTouch();
+    var key = touch ? '主按钮' : 'F / E';
+    if (player.busRide) {
+      var r = player.busRide, b = r.bus;
+      if (!b.info) return '';
+      if (b.info.state === 'stop') return (touch ? '按「下车」' : '按 F / E') + ' 下车 · ' + b.route.stations[b.info.stationIdx].name;
+      return '下一站 · ' + b.route.stations[b.info.stationIdx].name;
+    }
+    if (player.busDrive) {
+      var d = player.busDrive;
+      if (d.doorsOpen) return '车门已开 · 按 ' + key + ' 关门 · H 离开';
+      if (d.arrived) return '已到 ' + d.bus.route.stations[d.nextStopIdx].name + ' · 按 ' + key + ' 开门';
+      return '公交司机 · 下一站 ' + d.bus.route.stations[d.nextStopIdx].name + ' · 停稳后开门';
+    }
+    if (player.inCar) return '';
+    var st = nearestStation(12.5);
+    if (st) {
+      var bus = stoppedBusAt(st);
+      if (bus) return (touch ? '按「上车」' : '按 F / E') + ' 上公交 · ' + st.route.code + ' ' + st.name + '（$' + st.route.fare + '）';
+      return (touch ? '按「候车」' : '按 F / E') + ' 候车 · ' + st.route.code + ' 下一班 ' + etaLabel(st);
+    }
+    var nb = nearestTransitBus(11);
+    if (nb) return (touch ? '点面板「劫持」' : '按 J') + ' 劫持公交 · ' + nb.route.code;
+    return '';
+  }
+  function handleInteract() {
+    if (state !== 'playing') return false;
+    if (player.busRide) { alightBus(); return true; }
+    if (player.busDrive) { toggleDoors(); return true; }
+    if (player.inCar) return false;
+    var st = nearestStation(12.5);
+    if (st) {
+      var b = stoppedBusAt(st);
+      if (b) { boardBus(b, false); return true; }
+      if (player.busWait === st) { player.busWait = null; toast('已取消候车', 1300); }
+      else { player.busWait = st; toast('候车：' + st.route.code + ' ' + st.name + ' · 下一班约 ' + etaLabel(st), 2000); }
+      updateHud();
+      return true;
+    }
+    var nb = nearestTransitBus(11);
+    if (nb) { toast('按 J 可以劫持这辆公交', 1600); return true; }
+    return false;
+  }
+  function handleAlt() {
+    if (state !== 'playing') return false;
+    if (player.busRide) { ringBell(); return true; }
+    if (player.busDrive) {
+      toast('已离开驾驶座', 1400);
+      exitCar(); return true;
+    }
+    if (!player.inCar) {
+      var st = nearestStation(12.5);
+      if (st) {
+        var b = stoppedBusAt(st);
+        if (b) { boardBus(b, true); return true; }
+      }
+    }
+    if (player.inCar) { input.hornEdge = true; return true; }
+    return false;
+  }
+  function ensureUi() {
+    if (uiReady) return; uiReady = true;
+    var ids = ['bus-panel','bus-line-badge','bus-panel-title','bus-panel-fare','bus-panel-body','bus-panel-hint','bus-btn-main','bus-btn-alt','bus-btn-hijack','speedo-extra'];
+    ids.forEach(function (id) { uiEls[id] = document.getElementById(id); });
+    if (uiEls['bus-btn-main']) uiEls['bus-btn-main'].addEventListener('click', function (e) { e.preventDefault(); handleInteract(); });
+    if (uiEls['bus-btn-alt']) uiEls['bus-btn-alt'].addEventListener('click', function (e) { e.preventDefault(); handleAlt(); });
+    if (uiEls['bus-btn-hijack']) uiEls['bus-btn-hijack'].addEventListener('click', function (e) { e.preventDefault(); hijack(); });
+  }
+  function updateUi() {
+    ensureUi();
+    if (!uiEls['bus-panel']) return;
+    var panel = uiEls['bus-panel'];
+    var show = state === 'playing' || state === 'paused';
+    var mode = 'none', st = null, bus = null, d = null, ride = null;
+    if (player.busDrive) { mode = 'drive'; d = player.busDrive; bus = d.bus; }
+    else if (player.busRide) { mode = 'ride'; ride = player.busRide; bus = ride.bus; }
+    else if (!player.inCar) {
+      st = nearestStation(12.5);
+      if (st) {
+        mode = 'stop';
+        var sb = stoppedBusAt(st); if (sb) bus = sb;
+      } else {
+        var nb = nearestTransitBus(11);
+        if (nb) { mode = 'near'; bus = nb; }
+      }
+    }
+    if (mode === 'none' || (!bus && !st)) { panel.classList.remove('show'); }
+    else {
+      panel.classList.add('show');
+      var route = (bus && bus.route) || (st && st.route);
+      uiEls['bus-line-badge'].textContent = route.code;
+      uiEls['bus-line-badge'].style.background = colorCss(route.color);
+      uiEls['bus-panel-title'].textContent = route.name + (route.brt ? ' · BRT' : '');
+      uiEls['bus-panel-fare'].textContent = '$' + route.fare;
+      var body = '', hint = '', main = '上车', alt = '', hij = '';
+      if (mode === 'drive') {
+        var r = d.bus.route, stn = r.stations[d.nextStopIdx];
+        body = '下一站：' + stn.name + ' · 距离 ' + Math.round(d.distToStop) + 'm<br>已停靠 ' + d.stops + ' 站 · 均分 ' + (d.stops ? Math.round(d.scoreSum / d.stops) : '—') + (d.stops ? ' · 上次 ' + d.lastScore : '');
+        hint = d.doorsOpen ? '车门已开' : (d.arrived ? '已停稳 · 可开门' : '停稳后开门 · 准点有评分');
+        main = d.doorsOpen ? '关门' : '开门'; alt = '离开'; hij = '';
+      } else if (mode === 'ride') {
+        var rb = ride.bus, rr = rb.route;
+        if (rb.info && rb.info.state === 'stop') {
+          body = '到站：' + rb.route.stations[rb.info.stationIdx].name + ' · 已停稳<br>' + (ride.bell ? '已按铃' : '开门中，可下车');
+        } else if (rb.info) {
+          body = '下一站：' + rb.route.stations[rb.info.stationIdx].name + '<br>行驶中 · 到站后可下车';
+        } else body = '行驶中';
+        hint = (ride.paid ? '已付 $' + rr.fare : '未买票') + ' · H 拉铃 · J 劫持';
+        main = '下车'; alt = '拉铃'; hij = '劫持';
+      } else {
+        if (st) {
+          var e = etaLabel(st);
+          body = '下一班：' + e + ' · 票价 $' + st.route.fare + '<br>' + (st.route.brt ? 'BRT 干线 · 专用道与信号优先' : '社区/夜班线') + (bus ? ' · <b style="color:' + colorCss(st.route.color) + '">车已到站</b>' : '');
+          hint = '站台：' + st.name;
+          main = bus ? '上车' : (player.busWait === st ? '取消候车' : '候车'); alt = bus ? '逃票' : ''; hij = bus ? '劫持' : '';
+        } else if (bus) {
+          var ns = null, nd = 1e18, ppx = player.pos.x, ppz = player.pos.z;
+          for (var ni = 0; ni < bus.route.stations.length; ni++) {
+            var nst = bus.route.stations[ni];
+            var ndd = dist2(nst.px, nst.pz, ppx, ppz);
+            if (ndd < nd) { nd = ndd; ns = nst; }
+          }
+          body = '线路 ' + bus.route.code + ' ' + bus.route.name + ' · ' + (ns ? ('最近站 ' + ns.name + ' · 下一班 ' + etaLabel(ns)) : '') + '<br>靠近站台可上车，也可直接劫持';
+          hint = '在站台等车，或按 J 劫持';
+          main = '看看'; alt = ''; hij = '劫持';
+        }
+      }
+      uiEls['bus-panel-body'].innerHTML = body;
+      uiEls['bus-panel-hint'].textContent = hint;
+      uiEls['bus-btn-main'].textContent = main; uiEls['bus-btn-main'].style.display = 'inline-block';
+      uiEls['bus-btn-alt'].style.display = alt ? 'inline-block' : 'none'; uiEls['bus-btn-alt'].textContent = alt;
+      uiEls['bus-btn-hijack'].style.display = hij ? 'inline-block' : 'none'; uiEls['bus-btn-hijack'].textContent = hij;
+    }
+    // 速度表下方补充：油/电、限速、信号、公交线
+    if (uiEls['speedo-extra']) {
+      if (player.inCar) {
+        var c = player.inCar;
+        var limit = '', sigTxt = '', fuelTxt = '';
+        if (c.isBus) {
+          var rt = null;
+          if (player.busRide) rt = player.busRide.route;
+          if (player.busDrive) rt = player.busDrive.bus.route;
+          fuelTxt = rt ? (rt.code + ' ' + rt.name) : '斯洛亚特巴士';
+        } else {
+          var inf = typeof nearestRoadInfo === 'function' ? nearestRoadInfo(c.x, c.z) : null;
+          limit = inf && inf.onRoad ? ('限速 ' + Math.round(inf.limit * 3.6) + ' km/h') : '';
+          if (c.fuelType === 'electric') fuelTxt = '电量 ' + Math.round(c.fuel / (c.fuelMax || 1) * 100) + '%';
+          else fuelTxt = '油量 ' + Math.round(c.fuel / (c.fuelMax || 1) * 100) + '%';
+          var sg = typeof TRAFFIC.signalAheadForCar === 'function' ? TRAFFIC.signalAheadForCar(c) : null;
+          if (sg && sg.sig && sg.ahead < 55) sigTxt = '信号 ' + (sg.state === 'green' ? '绿' : sg.state === 'yellow' ? '黄' : '红') + ' ' + Math.ceil(sg.left) + 's';
+        }
+        var parts = [];
+        if (limit) parts.push(limit); if (sigTxt) parts.push(sigTxt); if (fuelTxt) parts.push(fuelTxt);
+        uiEls['speedo-extra'].textContent = parts.join(' · ');
+      } else uiEls['speedo-extra'].textContent = '';
+    }
+    // 触控主按钮文案
+    var be = document.getElementById('btn-enter');
+    if (be) {
+      if (player.busDrive) be.textContent = player.busDrive.doorsOpen ? '关门' : '开门';
+      else if (player.busRide) be.textContent = '下车';
+      else if (player.inCar) be.textContent = '下车';
+      else {
+        var stt = nearestStation(12.5);
+        be.textContent = stt ? (stoppedBusAt(stt) ? '上公交' : '候车') : '上车';
+      }
+    }
+  }
+  function floatFare(x, y, z, text, color) {
+    try {
+      var v = new T.Vector3(x, y, z).project(camera);
+      if (v.z > 1 || v.z < -1) return;
+      var el = document.createElement('div'); el.className = 'fare-pop'; el.textContent = text; el.style.color = color || '#9ff';
+      el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+      el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+      var hud = document.getElementById('hud') || document.body; hud.appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1300);
+    } catch (e) {}
+  }
+
+  function init() {
+    if (built) return; built = true;
+    routes.length = 0; routeByCode = {}; stationList.length = 0;
+    ROUTE_DEFS.forEach(buildRoute);
+    buildStations();
+    ensureUi();
+    reconcile(gameMinutes);
+  }
+
+  return {
+    init: init, updateWorld: updateWorld, updateWaitingPed: updateWaitingPed,
+    onPedRemoved: onPedRemoved, onPlayerExitVehicle: onPlayerExitVehicle,
+    onBusAttacked: onBusAttacked, onBusWrecked: onBusWrecked,
+    handleInteract: handleInteract, handleAlt: handleAlt, hijack: hijack,
+    promptText: promptText, updateUi: updateUi,
+    routes: routes, stations: stationList, active: active,
+    get playerBusRide() { return player.busRide; },
+    etaAt: function (st) { return nextArrival(st.route, st.idx, gameMinutes); }
+  };
+})();
+
+
+/* ================= 可进入建筑大堂（每栋楼独立内景，支持第一人称） ================= */
+var INTERIORS = (function () {
+  var rooms = {}, active = null, roomLight = null, savedView = 2;
+  var TILE = 0x1a2434;
+  function localOf(b, x, z) { var o = rooms[b.idx]; return { x: x - o.ox, z: z - o.oz }; }
+  function makeLabelPlane(text, sub) {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; var g = cv.getContext('2d');
+    g.fillStyle = 'rgba(5,12,24,0.92)'; g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = '#4de8ff'; g.lineWidth = 3; g.strokeRect(6, 6, 500, 116);
+    g.fillStyle = '#e8fdff'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center';
+    g.fillText(text, 256, 56); g.fillStyle = '#7ad9ee'; g.font = '22px sans-serif'; g.fillText(sub || 'LOBBY · 斯洛亚特市', 256, 96);
+    var tx = new T.CanvasTexture(cv); tx.anisotropy = 4;
+    return new T.Mesh(new T.PlaneGeometry(3.2, 0.8), new T.MeshBasicMaterial({ map: tx, transparent: false }));
+  }
+  function buildRoom(b) {
+    if (rooms[b.idx]) return rooms[b.idx];
+    var ox = 1200 + (b.idx % 16) * 20, oz = 1200 + Math.floor(b.idx / 16) * 20;
+    var rw = Math.max(6.4, b.w - 1.0), rd = Math.max(6.4, b.d - 1.0), rh = 3.3;
+    var seed = (b.idx + 1) * 9301;
+    function rnd() { seed = seed * 9301 + 49297 & 0x7fffffff; return seed / 0x7fffffff; }
+    var g = new T.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
+    var floorCol = [0x30394b, 0x3a3540, 0x2e3e3c, 0x3d3329][b.idx % 4];
+    var floorMat = new T.MeshStandardMaterial({ color: floorCol, roughness: 0.55, metalness: 0.18 });
+    var wallMat = new T.MeshStandardMaterial({ color: 0xcfd6e2, roughness: 0.72, metalness: 0.05, side: T.DoubleSide });
+    var trimMat = new T.MeshStandardMaterial({ color: 0x151d2b, roughness: 0.45, metalness: 0.5 });
+    var accent = NEON[b.idx % NEON.length];
+    var floor = new T.Mesh(new T.BoxGeometry(rw, 0.1, rd), floorMat); floor.position.y = 0.06; g.add(floor);
+    // 地板拼花
+    for (var t = 0; t < 4; t++) { var line = new T.Mesh(new T.BoxGeometry(rw - 0.4, 0.012, 0.035), new T.MeshBasicMaterial({ color: 0x8fa4be })); line.position.set(0, 0.114, -rd / 4 + t * rd / 4); line.material.opacity = 0.22; line.material.transparent = true; g.add(line); }
+    var rug = new T.Mesh(new T.PlaneGeometry(rw * 0.42, rd * 0.34), new T.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.22 })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.12, 0.3); g.add(rug);
+    // 墙
+    var back = new T.Mesh(new T.BoxGeometry(rw, rh, 0.14), wallMat); back.position.set(0, rh / 2, -rd / 2); g.add(back);
+    var left = new T.Mesh(new T.BoxGeometry(0.14, rh, rd), wallMat); left.position.set(-rw / 2, rh / 2, 0); g.add(left);
+    var right = new T.Mesh(new T.BoxGeometry(0.14, rh, rd), wallMat); right.position.set(rw / 2, rh / 2, 0); g.add(right);
+    var doorW = 2.2;
+    var fw = (rw - doorW) / 2;
+    var frontL = new T.Mesh(new T.BoxGeometry(fw, rh, 0.14), wallMat); frontL.position.set(-(doorW / 2 + fw / 2), rh / 2, rd / 2); g.add(frontL);
+    var frontR = new T.Mesh(new T.BoxGeometry(fw, rh, 0.14), wallMat); frontR.position.set(doorW / 2 + fw / 2, rh / 2, rd / 2); g.add(frontR);
+    var lintel = new T.Mesh(new T.BoxGeometry(doorW, rh - 2.65, 0.14), wallMat); lintel.position.set(0, 2.65 + (rh - 2.65) / 2, rd / 2); g.add(lintel);
+    var ceil = new T.Mesh(new T.BoxGeometry(rw, 0.12, rd), new T.MeshStandardMaterial({ color: 0x252d3c, roughness: 0.85 })); ceil.position.set(0, rh, 0); g.add(ceil);
+    // 踢脚线和灯带
+    var strip = new T.Mesh(new T.BoxGeometry(rw * 0.8, 0.09, 0.03), new T.MeshBasicMaterial({ color: accent })); strip.position.set(0, 0.24, -rd / 2 + 0.1); g.add(strip);
+    var sign = makeLabelPlane(b.name, 'LOBBY · 斯洛亚特市'); sign.position.set(0, 2.35, -rd / 2 + 0.1); g.add(sign);
+    // 吊顶灯板
+    var lampMat = new T.MeshBasicMaterial({ color: 0xfff3dc });
+    for (var li = 0; li < 4; li++) {
+      var lp = new T.Mesh(new T.BoxGeometry(1.1, 0.04, 0.26), lampMat);
+      lp.position.set((li % 2 === 0 ? -1 : 1) * rw * 0.24, rh - 0.08, (li < 2 ? -1 : 1) * rd * 0.2); g.add(lp);
+    }
+    // 前台
+    var deskW = Math.min(rw * 0.56, 5.0), deskZ = -rd / 2 + 1.45;
+    var desk = new T.Mesh(new T.BoxGeometry(deskW, 1.02, 0.6), trimMat); desk.position.set(0, 0.63, deskZ); g.add(desk);
+    var deskTop = new T.Mesh(new T.BoxGeometry(deskW + 0.15, 0.08, 0.8), new T.MeshStandardMaterial({ color: 0xd9c7a2, roughness: 0.4, metalness: 0.2 })); deskTop.position.set(0, 1.18, deskZ); g.add(deskTop);
+    var dstrip = new T.Mesh(new T.BoxGeometry(deskW * 0.86, 0.06, 0.02), new T.MeshBasicMaterial({ color: accent })); dstrip.position.set(0, 0.75, deskZ + 0.31); g.add(dstrip);
+    var monitor = new T.Mesh(new T.BoxGeometry(0.7, 0.42, 0.05), new T.MeshBasicMaterial({ color: 0x62dfff })); monitor.position.set(deskW * 0.18, 1.46, deskZ - 0.08); g.add(monitor);
+    var mstand = new T.Mesh(new T.BoxGeometry(0.12, 0.24, 0.1), trimMat); mstand.position.set(deskW * 0.18, 1.3, deskZ - 0.08); g.add(mstand);
+    // 沙发区
+    var sofaMat = new T.MeshStandardMaterial({ color: 0x2b3f5a, roughness: 0.85 });
+    var sx = -rw / 2 + 0.72;
+    var sofa = new T.Mesh(new T.BoxGeometry(0.9, 0.42, 2.2), sofaMat); sofa.position.set(sx, 0.36, 0.3); g.add(sofa);
+    var sofaBack = new T.Mesh(new T.BoxGeometry(0.2, 0.72, 2.2), sofaMat); sofaBack.position.set(-rw / 2 + 0.35, 0.72, 0.3); g.add(sofaBack);
+    var sofaArm1 = new T.Mesh(new T.BoxGeometry(0.9, 0.55, 0.18), sofaMat); sofaArm1.position.set(sx, 0.6, 0.3 - 1.1); g.add(sofaArm1);
+    var sofaArm2 = sofaArm1.clone(); sofaArm2.position.z = 0.3 + 1.1; g.add(sofaArm2);
+    var table = new T.Mesh(new T.BoxGeometry(0.85, 0.08, 1.15), new T.MeshStandardMaterial({ color: 0x6d5a45, roughness: 0.6 })); table.position.set(sx + 1.45, 0.46, 0.3); g.add(table);
+    var tleg = new T.Mesh(new T.BoxGeometry(0.5, 0.36, 0.7), trimMat); tleg.position.set(sx + 1.45, 0.3, 0.3); g.add(tleg);
+    // 右侧柜台 / 货架
+    var cabX = rw / 2 - 0.45, cabZ = -0.7;
+    var cab = new T.Mesh(new T.BoxGeometry(0.78, 2.1, 2.6), trimMat); cab.position.set(cabX, 1.15, cabZ); g.add(cab);
+    for (var sc = 0; sc < 4; sc++) {
+      var strip2 = new T.Mesh(new T.BoxGeometry(0.03, 0.14, 2.2), new T.MeshBasicMaterial({ color: NEON[(b.idx + sc) % NEON.length] }));
+      strip2.position.set(cabX - 0.41, 0.6 + sc * 0.45, cabZ); g.add(strip2);
+    }
+    // 自动售货机
+    var vm = new T.Mesh(new T.BoxGeometry(0.9, 2.0, 1.0), new T.MeshStandardMaterial({ color: 0x16273a, roughness: 0.4, metalness: 0.5 })); vm.position.set(rw / 2 - 0.55, 1.1, rd / 2 - 2.3); g.add(vm);
+    var vms = new T.Mesh(new T.BoxGeometry(0.04, 1.35, 0.68), new T.MeshBasicMaterial({ color: 0x71f3ff })); vms.position.set(rw / 2 - 1.01, 1.35, rd / 2 - 2.3); g.add(vms);
+    // 电梯门（装饰，不可进）
+    var el = new T.Mesh(new T.BoxGeometry(1.7, 2.5, 0.1), new T.MeshStandardMaterial({ color: 0x8e9bb0, roughness: 0.25, metalness: 0.85 })); el.position.set(rw / 2 - 2.0, 1.35, -rd / 2 + 0.1); g.add(el);
+    var elsplit = new T.Mesh(new T.BoxGeometry(0.04, 2.5, 0.12), trimMat); elsplit.position.set(rw / 2 - 2.0, 1.35, -rd / 2 + 0.12); g.add(elsplit);
+    var elind = new T.Mesh(new T.BoxGeometry(0.4, 0.16, 0.04), new T.MeshBasicMaterial({ color: 0xff7a2f })); elind.position.set(rw / 2 - 2.0, 2.75, -rd / 2 + 0.16); g.add(elind);
+    // 绿植
+    function plant(px, pz) {
+      var pot = new T.Mesh(new T.CylinderGeometry(0.24, 0.18, 0.42, 10), trimMat); pot.position.set(px, 0.34, pz); g.add(pot);
+      var leaf = new T.Mesh(new T.SphereGeometry(0.42, 8, 6), new T.MeshStandardMaterial({ color: 0x1f7a52, roughness: 0.85 })); leaf.position.set(px, 0.95, pz); leaf.scale.y = 1.35; g.add(leaf);
+    }
+    plant(-rw / 2 + 0.65, rd / 2 - 0.8); plant(rw / 2 - 0.65, -rd / 2 + 0.8); plant(rw / 2 - 0.7, rd / 2 - 0.8);
+    // 门口地垫 + 出口灯
+    var mat = new T.Mesh(new T.BoxGeometry(2.2, 0.02, 1.3), new T.MeshBasicMaterial({ color: 0x242e40 })); mat.position.set(0, 0.12, rd / 2 - 0.8); g.add(mat);
+    var exitGlow = new T.Mesh(new T.BoxGeometry(2.25, 0.08, 0.06), new T.MeshBasicMaterial({ color: 0x55ff9a })); exitGlow.position.set(0, 2.66, rd / 2 - 0.08); g.add(exitGlow);
+    // 吊灯点光
+    if (!roomLight) { roomLight = new T.PointLight(0xffe6c2, 1.2, 20, 1.6); scene.add(roomLight); }
+    var blocks = [];
+    blocks.push({ x1: -deskW / 2 - 0.1, x2: deskW / 2 + 0.1, z1: deskZ - 0.45, z2: deskZ + 0.45 });
+    blocks.push({ x1: -rw / 2, x2: -rw / 2 + 1.25, z1: -0.9, z2: 1.5 });
+    blocks.push({ x1: sx + 0.92, x2: sx + 1.98, z1: -0.35, z2: 0.95 });
+    blocks.push({ x1: rw / 2 - 0.9, x2: rw / 2, z1: cabZ - 1.4, z2: cabZ + 1.4 });
+    blocks.push({ x1: rw / 2 - 1.05, x2: rw / 2, z1: rd / 2 - 2.9, z2: rd / 2 - 1.7 });
+    var room = { group: g, ox: ox, oz: oz, rw: rw, rd: rd, rh: rh, blocks: blocks };
+    rooms[b.idx] = room;
+    return room;
+  }
+  function normalizeRoom(room, x, z, r) {
+    var lx = Math.max(-room.rw / 2 + 0.5, Math.min(room.rw / 2 - 0.5, x - room.ox));
+    var lz = Math.max(-room.rd / 2 + 0.5, Math.min(room.rd / 2 - 0.5, z - room.oz));
+    for (var i = 0; i < room.blocks.length; i++) {
+      var R = room.blocks[i];
+      if (lx > R.x1 - r && lx < R.x2 + r && lz > R.z1 - r && lz < R.z2 + r) {
+        var dl = lx - (R.x1 - r), dr = (R.x2 + r) - lx, dtp = lz - (R.z1 - r), db = (R.z2 + r) - lz;
+        var m = Math.min(dl, dr, dtp, db);
+        if (m === dl) lx = R.x1 - r; else if (m === dr) lx = R.x2 + r; else if (m === dtp) lz = R.z1 - r; else lz = R.z2 + r;
+      }
+    }
+    return { x: lx + room.ox, z: lz + room.oz };
+  }
+  function nearestDoor(r) {
+    var best = null, bd = r * r;
+    var px = player.inCar ? player.inCar.x : player.pos.x, pz = player.inCar ? player.inCar.z : player.pos.z;
+    for (var i = 0; i < BUILDINGS.length; i++) {
+      var b = BUILDINGS[i]; var dx = b.doorX - px, dz = b.doorZ - pz, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+  function enter(b) {
+    if (active || player.inCar || state !== 'playing') return false;
+    var room = buildRoom(b);
+    active = b; savedView = (typeof viewMode !== 'undefined') ? viewMode : 2;
+    if (typeof viewMode !== 'undefined') viewMode = 2;
+    room.group.visible = true;
+    roomLight.position.set(room.ox, 2.7, room.oz); roomLight.visible = true;
+    player.pos.set(room.ox, GROUND_Y, room.oz + room.rd / 2 - 1.5);
+    player.vx = player.vz = player.vy = 0; player.onGround = true;
+    if (typeof camYaw !== 'undefined') camYaw = 0;
+    if (typeof camPitch !== 'undefined') camPitch = 0.06;
+    playerObj.group.visible = true; playerObj.group.position.copy(player.pos);
+    if (typeof syncToggleBtns === 'function') syncToggleBtns();
+    toast('进入 ' + b.name + ' 大堂 · 第一人称参观 · 门口按 F / E 离开', 2600);
+    updateHud();
+    return true;
+  }
+  function nearExit() {
+    if (!active) return false;
+    var room = rooms[active.idx];
+    var lx = player.pos.x - room.ox, lz = player.pos.z - room.oz;
+    return lz > room.rd / 2 - 1.5 && Math.abs(lx) < 1.5;
+  }
+  function leave() {
+    if (!active) return false;
+    var b = active, room = rooms[b.idx];
+    active = null; room.group.visible = false; roomLight.visible = false;
+    if (typeof viewMode !== 'undefined') viewMode = savedView;
+    var ox = b.doorX + b.nx * 1.5, oz = b.doorZ + b.nz * 1.5;
+    var res = resolveCircle(ox, oz, 0.5);
+    player.pos.set(res.x, GROUND_Y, res.z);
+    player.vx = player.vz = player.vy = 0; player.onGround = true;
+    player.yaw = Math.atan2(b.nx, b.nz);
+    if (typeof camYaw !== 'undefined') camYaw = Math.atan2(-b.nx, -b.nz);
+    if (typeof camPitch !== 'undefined') camPitch = 0.2;
+    playerObj.group.visible = true; playerObj.group.position.copy(player.pos); playerObj.group.rotation.y = player.yaw;
+    if (typeof syncToggleBtns === 'function') syncToggleBtns();
+    toast('离开 ' + b.name, 1300);
+    updateHud();
+    return true;
+  }
+  function promptText() {
+    if (state !== 'playing') return '';
+    var touch = typeof isTouch === 'function' && isTouch();
+    var key = touch ? '主按钮' : 'F / E';
+    if (active) return nearExit() ? (key + ' 离开 ' + active.name) : active.name + ' 大堂 · 自由参观';
+    if (player.inCar) return '';
+    var b = nearestDoor(2.8);
+    if (b) return key + ' 进入 ' + b.name;
+    return '';
+  }
+  function handleInteract() {
+    if (state !== 'playing') return false;
+    if (active) { if (nearExit()) leave(); return true; }
+    if (player.inCar) return false;
+    var b = nearestDoor(2.8);
+    if (b) { enter(b); return true; }
+    return false;
+  }
+  function resolve(x, z, r) {
+    if (!active) return null;
+    return normalizeRoom(rooms[active.idx], x, z, r);
+  }
+  function isInside() { return !!active; }
+  return { handleInteract: handleInteract, promptText: promptText, resolve: resolve, isInside: isInside, enter: enter, leave: leave, buildings: BUILDINGS };
+})();
+
+MARKINGS.build();
+TRANSIT.init();
+
+function spawnTrafficCarNear(x, z) {
+  if (typeof TRAFFIC !== 'undefined' && TRAFFIC.spawnOne) TRAFFIC.spawnOne();
 }
 function updateCars(dt, playing) {
   for (var i = 0; i < cars.length; i++) {
     var c = cars[i];
     if (c.hitCd > 0) c.hitCd -= dt;
     if (c.mode === 'player') continue;
-    if (c.mode === 'traffic') {
-      var spd = c.ai.speed;
-      var ax = c.ai.axis === 'x' ? c.ai.dir : 0;
-      var az = c.ai.axis === 'z' ? c.ai.dir : 0;
-      var bestRoad = ROADS[0];
-      for (var ri = 1; ri < ROADS.length; ri++) {
-        if (Math.abs(ROADS[ri] - (c.ai.axis === 'z' ? c.x : c.z)) < Math.abs(bestRoad - (c.ai.axis === 'z' ? c.x : c.z))) bestRoad = ROADS[ri];
-      }
-      var laneTarget = bestRoad + (c.ai.axis === 'z' ? (c.ai.dir > 0 ? -3.6 : 3.6) : (c.ai.dir > 0 ? 3.6 : -3.6));
-      var laneErr = c.ai.axis === 'z' ? (laneTarget - c.x) : (laneTarget - c.z);
-      if (c.ai.axis === 'z') c.x += clamp(laneErr, -2, 2) * Math.min(1, 2.5 * dt);
-      else c.z += clamp(laneErr, -2, 2) * Math.min(1, 2.5 * dt);
-      var px = player.inCar ? player.inCar.x : player.pos.x;
-      var pz = player.inCar ? player.inCar.z : player.pos.z;
-      var ddx = px - c.x, ddz = pz - c.z;
-      var ahead = ddx * ax + ddz * az;
-      var side = Math.abs(ddx * az - ddz * ax);
-      var tgt = spd;
-      if (ahead > 0 && ahead < 11 && side < 2.2) {
-        tgt = Math.min(tgt, Math.max(0, (ahead - 5) * 1.6));
-      }
+    if (c.mode === 'traffic' && c.ai && c.ai.fromId !== undefined) {
+      TRAFFIC.updateVehicle(c, dt);
       if (playing && !player.inCar && c.speed > 1.2 && c.hitCd <= 0 && carCoversPoint(c, player.pos.x, player.pos.z, 0.3)) {
         damagePlayer(clamp(c.speed * 2.2, 6, 26), { x: c.x, z: c.z });
         c.hitCd = 0.8; c.speed *= 0.4;
       }
-      if (playing) {
-        for (var j = 0; j < cars.length; j++) {
-          if (j === i) continue;
-          var o = cars[j]; if (o.mode === 'wreck' || o.mode === 'player') continue;
-          var odx = o.x - c.x, odz = o.z - c.z;
-          var oa = odx * ax + odz * az;
-          var os = Math.abs(odx * az - odz * ax);
-          if (oa > 0 && oa < 10 && os < 2.0) tgt = Math.min(tgt, Math.max(0, (oa - 6) * 1.8));
-        }
-        for (var k = 0; k < peds.length; k++) {
-          var pd = peds[k]; if (pd.dead) continue;
-          var qdx = pd.pos.x - c.x, qdz = pd.pos.z - c.z;
-          var qa = qdx * ax + qdz * az, qs = Math.abs(qdx * az - qdz * ax);
-          if (qa > 0 && qa < 8 && qs < 1.8) tgt = Math.min(tgt, Math.max(0, (qa - 4) * 2));
-        }
-      }
-      var prevSpeed = c.speed;
-      c.speed += clamp(tgt - c.speed, -14 * dt, 5.5 * dt);
-      c.braking = c.speed < prevSpeed - 0.001;
-      c.x += ax * c.speed * dt; c.z += az * c.speed * dt;
-      if (c.x > WORLD_LIM || c.x < -WORLD_LIM || c.z > WORLD_LIM || c.z < -WORLD_LIM) {
-        var raxis = srand() < 0.5 ? 'x' : 'z';
-        var road2 = raxis === 'z' ? (srand() < 0.5 ? -BRIDGE_X : BRIDGE_X) : landRoad();
-        var dir2 = c.ai.dir;
-        if (raxis === 'z') { c.x = road2 + (dir2 > 0 ? -3.6 : 3.6); c.z = dir2 > 0 ? -WORLD_LIM + 2 : WORLD_LIM - 2; c.yaw = dir2 > 0 ? 0 : Math.PI; }
-        else { c.z = road2 + (dir2 > 0 ? 3.6 : -3.6); c.x = dir2 > 0 ? -WORLD_LIM + 2 : WORLD_LIM - 2; c.yaw = dir2 > 0 ? Math.PI / 2 : -Math.PI / 2; }
-        c.ai.axis = raxis; c.speed = c.ai.speed;
+    } else if (c.mode === 'traffic') {
+      // 首次初始化前沿用旧逻辑：朝前滑行
+      if (c.ai) {
+        var ax = c.ai.axis === 'x' ? c.ai.dir : 0, az = c.ai.axis === 'z' ? c.ai.dir : 0;
+        c.x += ax * c.ai.speed * dt; c.z += az * c.ai.speed * dt;
       }
     }
     if (c.mode === 'parked' && (Math.abs(c.vx || 0) > 0.02 || Math.abs(c.vz || 0) > 0.02)) {
@@ -2387,10 +5225,6 @@ function updateCars(dt, playing) {
       if (Math.hypot(c.vx, c.vz) < 0.05) { c.vx = 0; c.vz = 0; }
       if (Math.abs(c.x) > WORLD_LIM - 1) { c.x = clamp(c.x, -(WORLD_LIM - 1), WORLD_LIM - 1); c.vx *= -0.3; }
       if (Math.abs(c.z) > WORLD_LIM - 1) { c.z = clamp(c.z, -(WORLD_LIM - 1), WORLD_LIM - 1); c.vz *= -0.3; }
-      for (var bi2 = 0; bi2 < 3; bi2++) {
-        var wp = resolveCircle(c.x + Math.sin(c.yaw) * (bi2 - 1) * 1.4, c.z + Math.cos(c.yaw) * (bi2 - 1) * 1.4, 0.7);
-        if (wp.x !== c.x || wp.z !== c.z) { }
-      }
     }
     updateCarVisual(c, dt, performance.now() * 0.001);
   }
@@ -2484,55 +5318,133 @@ function carCoversPoint(c, x, z, pad) {
   var rear = (spec.rearZ || -2.3) - (pad || 0);
   return Math.abs(lx) < halfW && lz < front && lz > rear;
 }
+function nearestRoadInfo(x, z) {
+  var best = null;
+  for (var i = 0; i < ROADS.length; i++) {
+    var r = ROADS[i];
+    if (Math.abs(x - r) < (best ? best.dist : 99)) best = { axis: 'z', road: r, dist: Math.abs(x - r), fixed: r };
+    if (Math.abs(z - r) < (best ? best.dist : 99)) best = { axis: 'x', road: r, dist: Math.abs(z - r), fixed: r };
+  }
+  if (best && best.dist < 8.2) {
+    var av = Math.abs(best.fixed);
+    best.limit = av === 130 ? 15 : (av === 26 || av === 78 ? 13 : 10.5);
+  } else if (best) { best.onRoad = false; best.limit = 8; best.dist = best.dist; }
+  if (best) best.onRoad = best.dist < 8.2;
+  return best;
+}
+function damageCarPart(c, part, dmg) {
+  if (!c.damage) c.damage = { engine: 0, tires: 0, trans: 0 };
+  c.damage[part] = clamp((c.damage[part] || 0) + dmg, 0, 100);
+}
+function finePlayer(amount, msg) {
+  var paid = Math.min(player.money, amount);
+  player.money -= paid;
+  toast(msg + '  -$' + Math.round(paid), 2200);
+  if (typeof sfxClick === 'function') sfxClick();
+  updateHud();
+}
 function updateDriving(dt) {
   var c = player.inCar;
   if (!c) return;
+  var spec = c.spec || { width: 1.86, frontZ: 2.3, rearZ: -2.3 };
+  var phys = c.phys || CAR_PHYS.sedan;
   var steer = clamp(-input.moveX, -1, 1);
   var throttle = clamp(input.moveY, -1, 1);
-  c.steer = lerp(c.steer || 0, steer, clamp(8 * dt, 0, 1));
+  c.steer = lerp(c.steer || 0, steer, clamp((8 + (phys.steer || 1) * 2) * dt, 0, 1));
   var fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
   var lx = Math.cos(c.yaw), lz = -Math.sin(c.yaw);
   var speedF = c.vx * fx + c.vz * fz;
   var speedL = c.vx * lx + c.vz * lz;
-  var MAXF = 36;
+  var dmgE = 1 - 0.42 * ((c.damage && c.damage.engine) || 0) / 100;
+  var dmgT = 1 - 0.35 * ((c.damage && c.damage.trans) || 0) / 100;
+  var dmgW = 1 - 0.38 * ((c.damage && c.damage.tires) || 0) / 100;
+  var road = nearestRoadInfo(c.x, c.z);
+  var offroadK = road && road.onRoad ? 1 : (phys.offroad || 0.8);
+  var MAXF = (phys.maxSpeed || 38) * dmgE * dmgT * offroadK;
+  if (c.fuelType !== 'human' && (c.fuel || 0) <= 0) MAXF = 0;
+  if (c.isBike) MAXF = Math.min(MAXF, 15);
+  var ACC = (phys.accel || 10) * dmgE * (c.fuelType !== 'human' && (c.fuel || 0) <= 0 ? 0 : 1) * (c.isBike ? 1 : 1);
+  var BRK = (phys.brake || 31) * (0.7 + 0.3 * dmgW);
+  // 油门 / 刹车 / 倒车
   if (throttle > 0.05) {
-    if (speedF < MAXF) { c.vx += fx * 19 * throttle * dt; c.vz += fz * 19 * throttle * dt; }
+    if (speedF < MAXF) {
+      var driveK = phys.drive === 'awd' ? 1.0 : 1.0;
+      c.vx += fx * ACC * throttle * driveK * dt; c.vz += fz * ACC * throttle * driveK * dt;
+    }
   } else if (throttle < -0.05) {
-    if (speedF > 0.5) { c.vx -= fx * 34 * (-throttle) * dt; c.vz -= fz * 34 * (-throttle) * dt; }
-    else if (speedF > -13) { c.vx += fx * 12 * throttle * dt; c.vz += fz * 12 * throttle * dt; }
+    if (speedF > 0.5) { c.vx -= fx * BRK * (-throttle) * dt; c.vz -= fz * BRK * (-throttle) * dt; }
+    else if (speedF > -12) { c.vx += fx * ACC * 0.62 * throttle * dt; c.vz += fz * ACC * 0.62 * throttle * dt; }
   }
   var braking = (throttle < -0.05 && speedF > 0.5);
-  var dragK = throttle > 0.05 ? 0.16 : (braking ? 0.3 : (throttle < -0.05 ? 0.2 : 0.6));
+  var sp0 = Math.hypot(c.vx, c.vz);
+  var dragK = throttle > 0.05 ? 0.10 : (braking ? 0.22 : (throttle < -0.05 ? 0.16 : 0.48));
+  dragK += sp0 * sp0 * 0.0009;
+  if (!offroadK || offroadK < 0.95) dragK += (1 - offroadK) * 0.9;
   var drag = Math.exp(-dragK * dt);
   c.vx *= drag; c.vz *= drag;
   // 横向抓地 / 手刹漂移
   var brakeSmokeOn = false;
+  var grip = (phys.grip || 6.5) * dmgW;
   if (input.handbrake) {
     c.vx -= lx * speedL * Math.min(1, 1.0 * dt);
     c.vz -= lz * speedL * Math.min(1, 1.0 * dt);
     if (Math.abs(speedF) > 6) {
-      c.yaw += c.steer * (speedF < 0 ? -1 : 1) * 2.6 * dt * clamp(Math.abs(speedF) / 10, 0, 1);
+      c.yaw += c.steer * (speedF < 0 ? -1 : 1) * 2.4 * dt * clamp(Math.abs(speedF) / 10, 0, 1);
       brakeSmokeOn = true;
     }
   } else {
-    var grip = 6.5;
     c.vx -= lx * speedL * Math.min(1, grip * dt);
     c.vz -= lz * speedL * Math.min(1, grip * dt);
   }
   // 转向（自行车模型）
   var speedNow = c.vx * fx + c.vz * fz;
-  var turnRate = c.steer * clamp(Math.abs(speedNow) / 5, 0, 1) * (2.75 - clamp(Math.abs(speedNow) / MAXF * 1.1, 0, 0.9)) * (speedNow < 0 ? -1 : 1);
+  var maxTurn = (2.55 + (phys.steer || 1) * 0.25) * (c.isBike ? 1.25 : 1);
+  var turnRate = c.steer * clamp(Math.abs(speedNow) / 5, 0, 1) * (maxTurn - clamp(Math.abs(speedNow) / Math.max(6, MAXF) * 1.05, 0, 0.95)) * (speedNow < 0 ? -1 : 1);
   c.yaw += turnRate * dt;
   var sp = Math.hypot(c.vx, c.vz);
-  if (sp > MAXF) { c.vx *= MAXF / sp; c.vz *= MAXF / sp; }
+  if (sp > MAXF && MAXF > 0) { c.vx *= MAXF / sp; c.vz *= MAXF / sp; sp = MAXF; }
+  if (sp < 0.02 && Math.abs(throttle) < 0.05) { c.vx = 0; c.vz = 0; }
   var sp2 = Math.hypot(c.vx, c.vz);
   c.slip = sp2 > 2 ? Math.asin(clamp(speedL / sp2, -1, 1)) : 0;
   c.brakeSmoke = brakeSmokeOn;
+  // 油电消耗
+  if (c.fuelType !== 'human' && c.fuelMax > 0) {
+    if (Math.abs(throttle) > 0.03) {
+      var burn = (phys.burn || 0.07) * (0.18 + Math.abs(throttle) * 0.85 + sp2 * 0.015) * dt;
+      if (c.damage && c.damage.engine > 50) burn *= 1.35;
+      c.fuel = Math.max(0, (c.fuel || 0) - burn);
+    }
+    if (c.fuel <= 0 && !c._emptyWarned) {
+      c._emptyWarned = true;
+      toast(c.fuelType === 'ev' ? '电量耗尽！去充电站补能' : '燃油耗尽！去加油站加油', 2600);
+    }
+    if (c.fuel > c.fuelMax * 0.05) c._emptyWarned = false;
+  }
+  // 能量站补能
+  var refuelling = false;
+  for (var si = 0; si < TRAFFIC.stations.length; si++) {
+    var st = TRAFFIC.stations[si];
+    var wantType = st.type === 'gas' ? 'gas' : 'ev';
+    if (!c.fuelMax || c.fuelType !== wantType) continue;
+    if (Math.hypot(c.x - st.x, c.z - st.z) > 6.2) continue;
+    if (sp2 > 1.2) continue;
+    refuelling = true;
+    if (c.fuel < c.fuelMax - 0.01 && player.money > 0.2) {
+      var add = Math.min(7.0 * dt, c.fuelMax - c.fuel);
+      c.fuel += add;
+      player.money = Math.max(0, player.money - add * (st.type === 'gas' ? 0.65 : 0.55));
+      if (!c._refuelToastT || trafficClock - c._refuelToastT > 3) { c._refuelToastT = trafficClock; toast((st.type === 'gas' ? '加油中… ' : '充电中… ') + Math.round(c.fuel) + ' / ' + Math.round(c.fuelMax), 1400); }
+    } else if (c.fuel >= c.fuelMax - 0.01) {
+      if (!c._fullToastT || trafficClock - c._fullToastT > 5) { c._fullToastT = trafficClock; toast(st.name + ' · 已加满', 1400); }
+    }
+    break;
+  }
   // 车体多点碰撞
   var fx2 = Math.sin(c.yaw), fz2 = Math.cos(c.yaw);
   var lx2 = Math.cos(c.yaw), lz2 = -Math.sin(c.yaw);
+  var hw = (spec.width || 1.86) / 2 - 0.04, fz3 = spec.frontZ || 2.3, rz3 = spec.rearZ || -2.3;
+  var probes = [[0, fz3 - 0.1], [0, rz3 + 0.1], [hw, 0], [-hw, 0], [hw * 0.75, fz3 * 0.68], [-hw * 0.75, fz3 * 0.68], [hw * 0.75, rz3 * 0.68], [-hw * 0.75, rz3 * 0.68]];
   var hit = null;
-  var probes = [[0, 2.3], [0, -2.3], [0.92, 0], [-0.92, 0], [0.7, 1.6], [-0.7, 1.6], [0.7, -1.6], [-0.7, -1.6]];
   for (var pi = 0; pi < probes.length && !hit; pi++) {
     var wx = c.x + fx2 * probes[pi][1] + lx2 * probes[pi][0];
     var wz = c.z + fz2 * probes[pi][1] + lz2 * probes[pi][0];
@@ -2552,7 +5464,14 @@ function updateDriving(dt) {
     }
     if (impact > 6) {
       damageCar(c, impact * 1.3);
-      spawnSparks(c.x + fx2 * 2.2, 0.7, c.z + fz2 * 2.2, 8);
+      if (impact > 9) {
+        var part = (Math.random() < 0.45 ? 'engine' : (Math.random() < 0.5 ? 'tires' : 'trans'));
+        damageCarPart(c, part, impact * 1.4);
+        if (part === 'tires') toast('轮胎受损！抓地力下降', 1600);
+        else if (part === 'engine') toast('引擎受损！动力下降', 1600);
+        else toast('变速箱受损！', 1600);
+      }
+      spawnSparks(c.x + fx2 * (fz3 * 0.8), 0.7, c.z + fz2 * (fz3 * 0.8), 8);
       sfxCrash();
       shakeT = Math.max(shakeT, Math.min(0.35, impact * 0.014));
     }
@@ -2564,19 +5483,23 @@ function updateDriving(dt) {
   if (c.hitCd > 0) c.hitCd -= dt;
   for (var oi = 0; oi < cars.length; oi++) {
     var o = cars[oi];
-    if (o === c || (o.hitCd || 0) > 0) continue;
+    if (o === c || (o.hitCd || 0) > 0 || o.mode === 'wreck') continue;
     var odx = o.x - c.x, odz = o.z - c.z;
-    if (odx * odx + odz * odz > 36) continue;
-    var other = carHitTest(o, c.x + fx2 * 2.2, c.z + fz2 * 2.2) || carHitTest(o, c.x, c.z);
+    if (odx * odx + odz * odz > 42) continue;
+    var other = carHitTest(o, c.x + fx2 * (fz3 * 0.9), c.z + fz2 * (fz3 * 0.9)) || carHitTest(o, c.x, c.z);
     if (other) {
       var rel = Math.hypot(c.vx - (o.vx || 0), c.vz - (o.vz || 0));
       o.hitCd = 0.45; c.hitCd = 0.3;
       o.vx = (o.vx || 0) + c.vx * 0.6;
       o.vz = (o.vz || 0) + c.vz * 0.6;
-      if (o.mode === 'traffic') o.mode = 'parked';
+      if (o.mode === 'traffic') {
+        if (o.ai) TRAFFIC.addHazard(o.x, o.z, 14, 4.5, 22);
+        o.mode = 'parked'; o.ai = null;
+      }
       if (rel > 3) {
         damageCar(o, rel * 0.6);
         damageCar(c, rel * 0.3);
+        if (rel > 12) { damageCarPart(c, 'engine', rel * 0.5); damageCarPart(o, 'engine', rel * 0.5); }
         sfxCrash();
         spawnSparks((c.x + o.x) / 2, 0.8, (c.z + o.z) / 2, 7);
         if (rel > 12) shakeT = Math.max(shakeT, 0.3);
@@ -2602,10 +5525,75 @@ function updateDriving(dt) {
       c.vx *= 0.9; c.vz *= 0.9;
     }
   }
+  // 交通违章：超速 / 闯红灯 / 逆行
+  var kmh = Math.round(curSpeed * 3.6);
+  c._limitMs = road && road.onRoad ? road.limit : 8;
+  var over = curSpeed > c._limitMs + 2.2;
+  c._speedT = over ? (c._speedT || 0) + dt : 0;
+  if (c._speedT > 1.6 && trafficClock - (c._speedFineT || -99) > 12) {
+    c._speedFineT = trafficClock; c._speedT = 0;
+    finePlayer(60, '超速 ' + Math.round(c._limitMs * 3.6) + ' 限速 / ' + kmh + ' km/h');
+  }
+  // 闯红灯：对前方最近信号路口做判断
+  c._sigT = (c._sigT || 0) - dt;
+  if (road && road.onRoad && curSpeed > 2.5 && c._sigT <= 0) {
+    var ndFront = null, bestAhead = 14;
+    var dirx = Math.sin(c.yaw), dirz = Math.cos(c.yaw);
+    for (var ni = 0; ni < TRAFFIC.nodes.length; ni++) {
+      var nd = TRAFFIC.nodes[ni]; if (!nd.sig) continue;
+      var ddx2 = nd.x - c.x, ddz2 = nd.z - c.z;
+      var ahead2 = ddx2 * dirx + ddz2 * dirz;
+      var side2 = Math.abs(ddx2 * -dirz + ddz2 * dirx);
+      if (ahead2 > -8 && ahead2 < bestAhead && side2 < 9) { bestAhead = ahead2; ndFront = nd; }
+    }
+    if (ndFront) {
+      var axis = Math.abs(fx2) > Math.abs(fz2) ? 'ew' : 'ns';
+      var st = TRAFFIC.axisState(ndFront, axis, 0);
+      // 使用模块内部时间：可由 signalAheadForCar 获得
+      var aheadInfo = TRAFFIC.signalAheadForCar(c);
+      if (aheadInfo && aheadInfo.node === ndFront && aheadInfo.ahead < 10.5 && aheadInfo.sig && aheadInfo.state === 'red' && curSpeed > 3) {
+        if (c._lastRedFineId !== ndFront.id || trafficClock - (c._redFineT || -99) > 15) {
+          c._lastRedFineId = ndFront.id; c._redFineT = trafficClock;
+          c._sigT = 4;
+          finePlayer(120, '闯红灯！');
+          addWanted(1, true);
+        }
+      }
+    }
+  }
+  // 逆行（按右侧通行车道）
+  var wrongT = 0;
+  if (road && road.onRoad && curSpeed > 4) {
+    if (road.axis === 'z') {
+      var latZ = c.x - road.road;
+      if ((latZ < -0.8 && fz2 > 0.45) || (latZ > 0.8 && fz2 < -0.45)) wrongT = 1;
+    } else {
+      var latX = c.z - road.road;
+      if ((latX > 0.8 && fx2 > 0.45) || (latX < -0.8 && fx2 < -0.45)) wrongT = 1;
+    }
+  }
+  c._wrongT = wrongT ? (c._wrongT || 0) + dt : 0;
+  if (c._wrongT > 1.8 && trafficClock - (c._wrongFineT || -99) > 14) {
+    c._wrongFineT = trafficClock; c._wrongT = 0;
+    finePlayer(80, '逆行！');
+  }
+  // 公交专用道占用（非公交车辆）
+  if (typeof TRAFFIC.isBusLaneAt === 'function' && c.styleName !== 'bus' && curSpeed > 3) {
+    if (TRAFFIC.isBusLaneAt(c.x, c.z)) {
+      c._busLaneT = (c._busLaneT || 0) + dt;
+      if (c._busLaneT > 1.6 && trafficClock - (c._busLaneFineT || -99) > 12) { c._busLaneFineT = trafficClock; c._busLaneT = 0; finePlayer(100, '占用公交专用道！'); }
+    } else c._busLaneT = 0;
+  }
+  // 喇叭
+  if (input.hornEdge && state === 'playing') {
+    input.hornEdge = false;
+    if (c.isBike) { sfxTone(680, 0.08, 'square', 0.05); }
+    else sfxHorn();
+  }
   // 侧倾 / 俯仰 / 加速抬头
   var fwdSpeed = c.vx * fx2 + c.vz * fz2;
   var slipK = clamp((c.slip || 0) * Math.abs(c.slip || 0) * Math.sign(c.slip || 1) * 0.25, -0.09, 0.09);
-  var targetRoll = clamp(-c.steer * clamp(Math.abs(fwdSpeed) / MAXF, 0, 1) * 0.085, -0.1, 0.1) + slipK;
+  var targetRoll = clamp(-c.steer * clamp(Math.abs(fwdSpeed) / Math.max(8, MAXF), 0, 1) * 0.085, -0.1, 0.1) + slipK;
   var targetPitch = throttle > 0.05 ? -0.03 : (braking || input.handbrake ? 0.05 : 0);
   c.roll = lerp(c.roll || 0, targetRoll, 1 - Math.exp(-6 * dt));
   c.pitch = lerp(c.pitch || 0, targetPitch, 1 - Math.exp(-8 * dt));
@@ -2618,9 +5606,8 @@ function updateDriving(dt) {
   headLight.target.position.set(c.x + fx2 * 34, 0.1, c.z + fz2 * 34);
   headLight.visible = true;
   // HUD 与 FOV
-  var kmh = Math.round(Math.hypot(c.vx, c.vz) * 3.6);
   if (ui['speed-num']) ui['speed-num'].textContent = kmh;
-  var targetFov = 62 + clamp(Math.hypot(c.vx, c.vz) / MAXF, 0, 1) * 8;
+  var targetFov = 62 + clamp(Math.hypot(c.vx, c.vz) / Math.max(10, MAXF), 0, 1) * 8;
   camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-4 * dt));
   camera.updateProjectionMatrix();
 }
@@ -2648,7 +5635,8 @@ function updatePlayerOnFoot(dt) {
   player.pos.z += player.vz * dt;
   player.pos.y += player.vy * dt;
   if (player.pos.y <= GROUND_Y) { player.pos.y = GROUND_Y; player.vy = 0; player.onGround = true; }
-  var res = resolveCircle(player.pos.x, player.pos.z, 0.45);
+  var ires = (typeof INTERIORS !== 'undefined' && INTERIORS.isInside()) ? INTERIORS.resolve(player.pos.x, player.pos.z, 0.45) : null;
+  var res = ires || resolveCircle(player.pos.x, player.pos.z, 0.45);
   player.pos.x = res.x; player.pos.z = res.z;
   if (moving) {
     player.yaw = angLerp(player.yaw, Math.atan2(wx, wz), 1 - Math.exp(-14 * dt));
@@ -2675,7 +5663,14 @@ function updateCamera(dt, menuMode) {
     }
     if (fp) {
       var fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
-      var hx = c.x + fx * 0.3, hy = 1.38, hz = c.z + fz * 0.3;
+      var isBus = c.styleName === 'bus';
+      var seatX = isBus ? -0.72 : -0.36;
+      var seatZ = isBus ? 3.9 : ((c.spec.greenhouse && c.spec.greenhouse.length > 1 ? c.spec.greenhouse[c.spec.greenhouse.length - 1][0] : 1.1) - 0.75);
+      var seatY = isBus ? 2.12 : ((c.spec.beltY || 1.0) + 0.38);
+      var hx = c.x + Math.cos(c.yaw) * seatX + fx * seatZ;
+      var hz = c.z - Math.sin(c.yaw) * seatX + fz * seatZ;
+      var hy = seatY;
+      c.driverView = true;
       var kk = 1 - Math.exp(-22 * dt);
       camera.position.x = lerp(camera.position.x, hx, kk);
       camera.position.y = lerp(camera.position.y, hy, kk);
@@ -2701,6 +5696,7 @@ function updateCamera(dt, menuMode) {
       direct = true;
     }
   }
+  if (!player.inCar) { for (var ci2 = 0; ci2 < cars.length; ci2++) if (cars[ci2].driverView) cars[ci2].driverView = false; }
   playerObj.group.visible = !fp && !player.inCar;
   if (!direct) {
     var dist = player.inCar ? (far ? 13.8 : 9.4) : (far ? 11.8 : (input.aiming ? 3.7 : 6.6));
@@ -2785,10 +5781,14 @@ function updateHud() {
   // 交互提示
   var prompt = '';
   if (state === 'playing') {
-    if (player.inCar) prompt = (isTouch() ? '按「下车」' : '按 F / E') + ' 下车';
-    else {
-      var c2 = nearestCar(4.6);
-      if (c2) prompt = (isTouch() ? '按「上车」' : '按 F / E') + ' 上车 · ' + c2.name;
+    if (typeof INTERIORS !== 'undefined') prompt = INTERIORS.promptText();
+    if (!prompt && typeof TRANSIT !== 'undefined') prompt = TRANSIT.promptText();
+    if (!prompt) {
+      if (player.inCar) prompt = (isTouch() ? '按「下车」' : '按 F / E') + ' 下车';
+      else {
+        var c2 = nearestCar(4.6);
+        if (c2) prompt = (isTouch() ? '按「上车」' : '按 F / E') + ' 上车 · ' + c2.name;
+      }
     }
   }
   if (prompt) { ui.prompt.textContent = prompt; ui.prompt.classList.add('show'); }
@@ -2798,6 +5798,7 @@ function updateHud() {
     ui['btn-enter'].textContent = player.inCar ? '下车' : '上车';
     ui['btn-jump'].textContent = player.inCar ? '手刹' : '跳跃';
   }
+  if (typeof TRANSIT !== 'undefined') TRANSIT.updateUi();
 }
 function syncBody() {
   var inGame = state === 'playing' || state === 'paused' || state === 'dead';
@@ -2824,7 +5825,7 @@ function drawMinimap() {
   mctx.save();
   mctx.beginPath(); mctx.arc(cx, cy, W / 2 - 5, 0, TAU); mctx.clip();
   mctx.fillStyle = '#0a1220'; mctx.fillRect(0, 0, W, W);
-  // 镜潮海峡与双岸大桥
+  // 银镜海峡与斯洛亚特大桥
   mctx.fillStyle = '#0a2c4a'; mctx.fillRect(0, tz(-SEA_HALF), W, (SEA_HALF * 2) * k);
   mctx.fillStyle = '#2a4066';
   mctx.fillRect(tx(-BRIDGE_X - BRIDGE_HALF), tz(-SEA_HALF), BRIDGE_HALF * 2 * k, SEA_HALF * 2 * k);
@@ -2988,6 +5989,7 @@ function startGame() {
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('menu').classList.remove('show');
   state = 'playing';
+  sessionStarted = true;
   resetInputs();
   syncBody();
   updateHud();
@@ -2995,11 +5997,13 @@ function startGame() {
   drawMinimap();
   requestLock();
   updateRotateTip();
-  toast('欢迎来到双岸市，' + (isTouch() ? '左摇杆移动，右侧滑屏看视角' : '点击画面锁定鼠标视角'), 2800);
+  toast('欢迎来到斯洛亚特市，' + (isTouch() ? '左摇杆移动，右侧滑屏看视角' : '点击画面锁定鼠标视角'), 2800);
   if (!allDone && !curMission) { missionGap = 0.5; }
+  saveGame();
 }
 function pauseGame() {
   if (state !== 'playing') return;
+  saveGame();
   state = 'paused';
   resetInputs();
   $('pause').classList.add('show');
@@ -3027,7 +6031,78 @@ function toggleRadio() {
   ui['btn-radio'].classList.toggle('off', !audio.radioOn);
   toast(audio.radioOn ? '电台音乐：开' : '电台音乐：关', 900);
 }
-$('start-btn').addEventListener('click', startGame);
+/* ---------------- 存档 / 继续旧游戏 ---------------- */
+var SAVE_KEY = 'sloyat_save_v9';
+var sessionStarted = false;
+function readSave() {
+  try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return (d && d.v === 1) ? d : null; } catch (e) { return null; }
+}
+function hasSave() { return !!readSave(); }
+function saveGame() {
+  if (state !== 'playing' && state !== 'paused') return;
+  if (player.health <= 0) return;
+  var px = player.pos.x, pz = player.pos.z;
+  if (player.inCar) { px = player.inCar.x; pz = player.inCar.z; }
+  var d = {
+    v: 1, hero: heroIdx, x: +px.toFixed(2), z: +pz.toFixed(2), yaw: +player.yaw.toFixed(3),
+    hp: Math.round(player.health), armor: Math.round(player.armor), money: Math.round(player.money),
+    weapon: player.weapon, wanted: wanted, missionIndex: missionIndex, allDone: allDone,
+    minutes: +gameMinutes.toFixed(1), t: Date.now()
+  };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
+  updateSaveInfo();
+}
+function updateSaveInfo() {
+  var el = $('save-info'), cb = $('continue-btn');
+  var d = readSave();
+  if (!d) {
+    if (el) el.textContent = '还没有存档，点击「开 始」开启斯洛亚特之旅';
+    if (cb) cb.classList.add('disabled');
+  } else {
+    var ts = new Date(d.t);
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (el) el.textContent = '旧存档 · ' + (ts.getMonth() + 1) + '/' + ts.getDate() + ' ' + pad(ts.getHours()) + ':' + pad(ts.getMinutes()) + ' · $' + d.money + ' · 任务 ' + (d.missionIndex || 0) + '/6';
+    if (cb) cb.classList.remove('disabled');
+  }
+}
+function loadGame() {
+  var d = readSave();
+  if (!d) { toast('还没有旧存档，先开始新游戏吧', 1800); return; }
+  initAudio();
+  if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+  heroIdx = Math.max(0, Math.min(HEROES.length - 1, d.hero || 0));
+  applyHeroLook();
+  player.pos.set(clamp(d.x, -WORLD_LIM + 2, WORLD_LIM - 2), GROUND_Y, clamp(d.z, -WORLD_LIM + 2, WORLD_LIM - 2));
+  player.vx = 0; player.vz = 0; player.vy = 0; player.onGround = true;
+  player.health = clamp(d.hp || 100, 1, 100);
+  player.armor = clamp(d.armor || 0, 0, 100);
+  player.money = Math.max(0, d.money || 500);
+  player.weapon = Math.max(0, Math.min(WEAPONS.length - 1, d.weapon || 0));
+  player.inCar = null;
+  if (player.busRide) player.busRide = null;
+  if (typeof gameMinutes === 'number' && d.minutes) gameMinutes = d.minutes;
+  wanted = clamp(d.wanted || 0, 0, 5); wantedTimer = 0; crimeCd = 0;
+  missionIndex = Math.max(0, Math.min(MISSION_DEFS.length, d.missionIndex || 0));
+  allDone = !!d.allDone; curMission = null; missionGap = 0.8;
+  playerObj.group.visible = true;
+  startGame();
+  updateWeaponHud(); updateMissionHud();
+  toast('已读取旧存档，继续斯洛亚特之旅', 1800);
+}
+function newGame() {
+  if (hasSave() && !window.confirm('开始新游戏会覆盖旧存档，确定吗？')) return;
+  try { localStorage.removeItem(SAVE_KEY); sessionStorage.setItem('sloyat_autostart', '1'); } catch (e) {}
+  location.reload();
+}
+function exitApp() { saveGame(); try { window.close(); } catch (e) {} setTimeout(function () { toast('浏览器不允许网页自行关闭，请直接关闭这个页面', 2800); }, 220); }
+$('start-btn').addEventListener('click', function () { if (hasSave()) loadGame(); else startGame(); });
+$('continue-btn') && $('continue-btn').addEventListener('click', function () { initAudio(); loadGame(); });
+$('new-game-btn') && $('new-game-btn').addEventListener('click', function () { initAudio(); newGame(); });
+$('menu-exit-btn') && $('menu-exit-btn').addEventListener('click', exitApp);
+$('menu-quit') && $('menu-quit').addEventListener('click', exitApp);
+updateSaveInfo();
+setInterval(function () { if (state === 'playing') saveGame(); }, 6000);
+window.addEventListener('pagehide', function () { if (state === 'playing' || state === 'paused') saveGame(); });
 $('resume-btn').addEventListener('click', function () { initAudio(); resumeGame(); });
 $('pause-btn') && $('pause-btn').addEventListener('click', pauseGame);
 ui['btn-pause'].addEventListener('click', function () { initAudio(); pauseGame(); });
@@ -3045,7 +6120,7 @@ function updateFsUi() {
   var on = fsIsOn();
   if (ui['btn-fullscreen']) ui['btn-fullscreen'].textContent = on ? '⛗' : '⛶';
   var pb = $('fs-pause-btn'); if (pb) pb.textContent = on ? '退出全屏' : '全屏游玩';
-  var mb = $('btn-fs-menu'); if (mb) mb.textContent = on ? '⛗ 退出全屏' : '⛶ 全屏模式（推荐）';
+  var mb = $('btn-fs-menu'); if (mb) { mb.textContent = on ? '⛗' : '⛶'; mb.title = on ? '退出全屏' : '全屏模式'; }
 }
 function enterPseudoFs(msg) {
   fsPseudo = true; document.body.classList.add('pseudo-fs'); updateFsUi();
@@ -3092,8 +6167,7 @@ if (ui['btn-fullscreen']) ui['btn-fullscreen'].addEventListener('click', functio
 var fspb = $('fs-pause-btn'); if (fspb) fspb.addEventListener('click', function () { initAudio(); toggleFullscreen(); });
 var fsm = $('btn-fs-menu'); if (fsm) fsm.addEventListener('click', function () {
   initAudio();
-  if (!fsIsOn()) toggleFullscreen();
-  if (state === 'menu') startGame();
+  if (fsIsOn()) toggleFullscreen(); else toggleFullscreen();
 });
 var fsExit = $('fs-exit'); if (fsExit) fsExit.addEventListener('click', function () { toggleFullscreen(); });
 $('skip-btn').addEventListener('click', function () { if (state === 'paused') { skipMission(); $('pause').classList.remove('show'); state = 'playing'; requestLock(); syncBody(); } });
@@ -3132,6 +6206,8 @@ window.addEventListener('keydown', function (e) {
     else if (k === 'm') toggleMute();
     else if (k === 'b') toggleRadio();
     else if (k === 'x') switchHero();
+    else if (k === 'h') { if (!TRANSIT.handleAlt() && player.inCar) input.hornEdge = true; }
+    else if (k === 'j') TRANSIT.hijack();
     else if (k === 'escape') pauseGame();
     else if (k === 'p') pauseGame();
     else if (k >= '1' && k <= '6') switchWeapon(parseInt(k, 10) - 1);
@@ -3451,11 +6527,15 @@ function drawBigMap() {
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(3,8,18,.88)'; ctx.strokeText(text, px, pz);
     ctx.fillStyle = color || 'rgba(205,235,255,.78)'; ctx.fillText(text, px, pz);
   };
-  label('琥珀港', -208, -300, 'rgba(120,245,255,.9)'); label('灰鹭城', 208, 300, 'rgba(255,180,230,.9)');
-  label('红砖台地', -208, -182); label('霓虹栈道', 208, -182);
-  label('银鹭岛', 0, -186, 'rgba(120,245,255,.95)');
-  label('铁潮港区', -208, 182); label('长草泽', 182, 182);
-  label('镜潮海峡', 0, 0, 'rgba(140,220,255,.85)'); label('双岸大桥', -130, 0, 'rgba(255,225,74,.9)');
+  label('金湾港', -208, -300, 'rgba(120,245,255,.9)'); label('霜鸦城', 208, 300, 'rgba(255,180,230,.9)');
+  label('赤陶台地', -208, -182); label('霓虹栈桥', 208, -182);
+  label('白鸥岛', 0, -186, 'rgba(120,245,255,.95)');
+  label('黑锚港区', -208, 182); label('苔原泽', 182, 182);
+  label('银镜海峡', 0, 0, 'rgba(140,220,255,.85)'); label('金湾大桥', -130, -12, 'rgba(255,225,74,.9)');
+  label('白鸥大桥', 130, 12, 'rgba(255,225,74,.9)');
+  label('北岸大道', -290, -26, 'rgba(160,205,235,.5)'); label('南岸大道', 290, 26, 'rgba(160,205,235,.5)');
+  label('金湾大道', -300, -130, 'rgba(160,205,235,.5)'); label('夜汐大道', 300, 130, 'rgba(160,205,235,.5)');
+  label('赤陶大道', -230, -182, 'rgba(160,205,235,.5)'); label('黑锚大道', 230, 182, 'rgba(160,205,235,.5)');
   for (var p = 0; p < pickups.length; p++) {
     var pk = pickups[p]; if (!pk.active) continue;
     var ppx = sx(pk.x), ppz = sz(pk.z);
@@ -3760,6 +6840,9 @@ function updateAmbient(dt, playing) {
     markerGroup.userData.ring.rotation.z += dt * 1.6;
     markerGroup.rotation.y += dt * 0.3;
   }
+  trafficClock += dt;
+  TRAFFIC.updateWorld(dt);
+  TRANSIT.updateWorld(dt, playing);
   updateCars(dt, playing);
   updatePeds(dt, playing);
   updateEnemies(dt, playing);
@@ -3775,6 +6858,7 @@ function update(dt) {
   updateInputState();
   updateWeaponTimers(dt);
   if (!player.inCar) updatePlayerOnFoot(dt);
+  else if (player.busRide) { /* 公交乘客：车辆由 TRANSIT 接管 */ }
   else updateDriving(dt);
   // 开火
   if (state === 'playing' && input.firing && !player.inCar) {
@@ -3835,9 +6919,9 @@ function animate() {
     }
   }
   if (state === 'menu') {
-    menuCamT += dt * 0.12;
-    camera.position.set(Math.sin(menuCamT) * 20, 9.5 + Math.sin(menuCamT * 0.5) * 1.5, Math.abs(Math.cos(menuCamT)) * 18 + 4);
-    camera.lookAt(0, 6, -70);
+    menuCamT += dt * 0.075;
+    camera.position.set(Math.sin(menuCamT) * 62, 22 + Math.sin(menuCamT * 0.5) * 4, Math.cos(menuCamT * 0.82) * 58 - 6);
+    camera.lookAt(-6, 14, -42);
     updateAmbient(dt, false);
     renderer.render(scene, camera);
     return;
@@ -3872,6 +6956,7 @@ requestAnimationFrame(function () {
   setTimeout(function () {
     var ld = $('loading');
     if (ld) ld.classList.add('hide');
+    try { if (sessionStorage.getItem('sloyat_autostart') === '1') { sessionStorage.removeItem('sloyat_autostart'); startGame(); } } catch (e) {}
   }, 350);
   animate();
 });
@@ -3893,7 +6978,10 @@ window.__NH = {
   drawBigMap: drawBigMap, enterButtonEditor: enterButtonEditor, enterMapButtonEditor: enterMapButtonEditor, exitButtonEditor: exitButtonEditor, hudLayoutTargets: hudLayoutTargets, mapLayoutTargets: mapLayoutTargets,
   resetButtonLayout: resetButtonLayout, applySavedLayout: applySavedLayout, layoutTargets: layoutTargets,
   get editMode() { return editMode; }, savedLayout: function () { return savedLayout; },
-  heroes: HEROES, get heroIdx() { return heroIdx; }, switchHero: switchHero, applyHeroLook: applyHeroLook
+  heroes: HEROES, get heroIdx() { return heroIdx; }, switchHero: switchHero, applyHeroLook: applyHeroLook,
+  TRANSIT: TRANSIT, TRAFFIC: TRAFFIC, MARKINGS: MARKINGS,
+  get gameMinutes() { return gameMinutes; }, setGameMinutes: function (v) { gameMinutes = v; },
+  get trafficClock() { return trafficClock; }, updateHud: updateHud
 };
 
 })();

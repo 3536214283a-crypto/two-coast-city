@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>双岸市 · TWO-COAST CITY</title>
+  <title>斯洛亚特市 · SLOYAT CITY</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./style.css" />
@@ -29,7 +29,7 @@
 
       <div id="hud-tr">
         <canvas id="minimap" width="220" height="220"></canvas>
-        <div id="minimap-info"><span id="area">银鹭岛</span><span id="clock">22:00</span></div>
+        <div id="minimap-info"><span id="area">白鸥岛</span><span id="clock">22:00</span></div>
         <div id="fps"></div>
         <button id="mm-expand" title="展开全屏地图（可拖动）">⛶ 全屏地图</button>
       </div>
@@ -53,6 +53,22 @@
         <div><span id="speed-num">0</span><span id="speed-unit">KM/H</span></div>
         <div id="car-name"></div>
         <div class="track car"><div id="car-health-fill"></div></div>
+        <div id="speedo-extra"></div>
+      </div>
+
+      <div id="bus-panel">
+        <div id="bus-panel-head">
+          <span id="bus-line-badge">B1</span>
+          <span id="bus-panel-title">银镜环线</span>
+          <span id="bus-panel-fare">$3</span>
+        </div>
+        <div id="bus-panel-body"></div>
+        <div id="bus-panel-hint"></div>
+        <div id="bus-panel-actions">
+          <button id="bus-btn-main" type="button">上车</button>
+          <button id="bus-btn-alt" type="button">逃票</button>
+          <button id="bus-btn-hijack" type="button">劫持</button>
+        </div>
       </div>
 
       <div id="car-target">
@@ -65,7 +81,7 @@
       <div id="prompt"></div>
       <div id="toast"></div>
       <div id="hints">
-        <span class="hint-kb">WASD 移动 · Shift 奔跑 · 空格 跳跃/手刹 · 左键 射击 · 右键 瞄准 · 1-6/滚轮 切枪 · R 换弹 · F/E 上下车 · X 切换主角 · M 静音 · B 电台 · V 视角 · T 全屏 · G 地图 · Esc 暂停</span>
+        <span class="hint-kb">WASD 移动 · Shift 奔跑 · 空格 跳跃/手刹 · 左键 射击 · 右键 瞄准 · 1-6/滚轮 切枪 · R 换弹 · F/E 上下车/公交 · H 鸣笛/逃票/拉铃 · J 劫持公交 · X 切换主角 · M 静音 · B 电台 · V 视角 · T 全屏 · G 地图 · Esc 暂停</span>
         <span class="hint-touch">步行：左摇杆移动 · 滑屏转视角 · 右下按键开火/瞄准/跳/换弹/上下车/切枪/视角 · 顶部 👥 或右上 👥 切换主角 · 驾车：左下方向键 · 点小地图展开全屏地图 · 暂停菜单可自定义全部按键</span>
       </div>
     </div>
@@ -114,7 +130,7 @@
 
     <div id="map-overlay">
       <div id="map-top">
-        <div id="map-title">🗺 双岸市全图 <span id="map-area"></span></div>
+        <div id="map-title">🗺 斯洛亚特市全图 <span id="map-area"></span></div>
         <div id="map-tools">
           <button id="map-edit" title="自定义地图按钮位置">🎛</button>
           <button id="map-zoom-out" title="缩小">−</button>
@@ -128,16 +144,26 @@
     </div>
 
     <div id="menu" class="overlay show">
-      <div class="menu-inner">
-        <div class="logo-sub">TWO CITIES · ONE STRAIT · 2049</div>
-        <h1 class="logo">TWO<span>COAST</span></h1>
-        <div class="logo-cn">双 岸 市</div>
-        <p class="tagline">一湾镜潮海峡，两座霓虹都市，两个主角，一场横跨双岸的亡命之旅。</p>
+      <div class="menu-top-right">
+        <button id="btn-fs-menu" class="menu-ico-btn" title="全屏模式" aria-label="全屏">⛶</button>
+        <button id="menu-quit" class="menu-ico-btn" title="退出游戏" aria-label="退出">⏻</button>
+      </div>
+      <div class="menu-preview-tag"><i class="live-dot"></i> LIVE CITY PREVIEW · 斯洛亚特市实时预览</div>
+      <div class="menu-inner menu-glass">
+        <div class="logo-sub">SLOYAT CITY · ONE STRAIT · 2049</div>
+        <h1 class="logo">SLO<span>YAT</span></h1>
+        <div class="logo-cn">斯 洛 亚 特 市</div>
+        <p class="tagline">一湾银镜海峡，两座霓虹都市，两个主角，一场横跨斯洛亚特的亡命之旅。</p>
         <div class="feature-row">
-          <span>🌃 15×15 超大开放世界</span><span>👥 双主角自由切换</span><span>🌉 双岸跨海大桥</span><span>🚗 可驾驶跑车</span><span>🔫 六种武器</span><span>⭐ 通缉系统</span><span>🎯 6 个主线任务</span><span>🌊 镜潮海峡 · 动态水面</span><span>📱 手机触控</span><span>📟 平板横屏</span><span>🎛 按钮自定义</span><span>🗺 全屏地图</span><span>⛶ 全屏游玩</span>
+          <span>🌃 15×15 开放世界</span><span>🛣 八车道大道</span><span>🌉 斯洛亚特跨海大桥</span><span>🚌 公交 B1 / B2 / N1</span><span>🏢 可进入大楼大堂</span><span>🚗 车辆内饰 · 第一人称</span><span>👥 双主角切换</span><span>🎯 主线任务</span><span>🗺 全屏地图</span><span>📱 手机平板适配</span>
         </div>
-        <button id="start-btn" class="btn primary">开始游戏</button>
-        <button id="btn-fs-menu" class="btn">⛶ 全屏模式打开（推荐）</button>
+        <div class="menu-buttons">
+          <button id="start-btn" class="btn primary">▶ 开 始</button>
+          <button id="continue-btn" class="btn">继续旧游戏</button>
+          <button id="new-game-btn" class="btn ghost">新游戏</button>
+          <button id="menu-exit-btn" class="btn ghost">退出</button>
+        </div>
+        <div id="save-info" class="save-info">还没有存档，点击「开 始」开启斯洛亚特之旅</div>
         <div class="quality-label">画质预设（手机默认「中」，电脑默认「极致」· 自动降档防卡顿）</div>
         <div class="quality-row" id="quality-menu">
           <button class="qbtn" data-q="ultra">极致</button>
@@ -145,28 +171,25 @@
           <button class="qbtn" data-q="medium">中</button>
           <button class="qbtn" data-q="low">流畅</button>
         </div>
-        <div class="controls-grid">
-          <div class="kb"><b>W A S D / 鼠标</b> 移动 / 视角</div>
-          <div class="kb"><b>Shift / 空格</b> 奔跑 / 跳跃或手刹</div>
-          <div class="kb"><b>左键 / 右键</b> 射击 / 瞄准</div>
-          <div class="kb"><b>F / E</b> 上车 / 下车 / 抢车</div>
-          <div class="kb"><b>1-6 / 滚轮</b> 切换六种武器</div>
-          <div class="kb"><b>R / M / B / Esc</b> 换弹 / 静音 / 电台 / 暂停</div>
-          <div class="kb"><b>X / 右上 👥</b> 切换主角（伊莱 / 诺拉）</div>
-          <div class="tc"><b>左摇杆</b> 移动 / 驾驶</div>
-          <div class="tc"><b>右侧滑屏</b> 转动视角 / 瞄准</div>
-          <div class="tc"><b>右下按键</b> 开火、瞄准、跳跃/手刹</div>
-          <div class="tc"><b>换弹 / 上下车 / 换枪 / 冲刺</b> 一键触控</div>
-          <div class="tc"><b>顶部切枪栏</b> 点选 6 种武器</div>
-          <div class="tc"><b>视角键</b> 标准 → 远景 → 第一人称循环</div>
-          <div class="tc"><b>菜单「⛶ 全屏模式打开」/ 顶部 ⛶</b> 全屏游玩</div>
-          <div class="tc"><b>右上 👥 / 键盘 X</b> 切换双主角</div>
-          <div class="tc"><b>上车后</b> 左下前后左右方向键驾驶（摇杆隐藏）</div>
-          <div class="tc"><b>地图</b> 点右上角小地图 / ⛶ 全屏地图 展开，可拖动、捏合缩放</div>
-          <div class="tc"><b>自定义按钮</b> 暂停菜单 →「🎛 自定义按钮」，所有按钮随意拖</div>
-          <div class="kb"><b>G</b> 全屏地图（拖动平移 / 滚轮缩放）</div>
-        </div>
-        <div class="footnote">手机与平板横屏游玩，支持全屏与离线。电脑端点击画面后锁定鼠标视角。<br>版本 v6 · 2026-12-26 · 双岸市 15×15 大世界 · 双主角 · 跨海双桥 · 全屏模式 · 按钮自定义</div>
+        <details class="menu-help">
+          <summary>🎮 操作说明</summary>
+          <div class="controls-grid">
+            <div class="kb"><b>W A S D / 鼠标</b> 移动 / 视角</div>
+            <div class="kb"><b>Shift / 空格</b> 奔跑 / 跳跃或手刹</div>
+            <div class="kb"><b>左键 / 右键</b> 射击 / 瞄准</div>
+            <div class="kb"><b>F / E</b> 上下车 / 进出大楼 / 公交</div>
+            <div class="kb"><b>H / J</b> 鸣笛·拉铃 / 劫持公交</div>
+            <div class="kb"><b>V / T / G / Esc</b> 视角 / 全屏 / 地图 / 暂停</div>
+            <div class="kb"><b>X / 右上 👥</b> 切换主角（伊莱 / 诺拉）</div>
+            <div class="tc"><b>左摇杆</b> 移动 / 驾驶</div>
+            <div class="tc"><b>右侧滑屏</b> 转动视角</div>
+            <div class="tc"><b>右下按键</b> 开火、瞄准、跳跃、换弹、上下车、视角</div>
+            <div class="tc"><b>公交</b> 站台等车靠近按「上车」，车内可拉铃、下车、劫持</div>
+            <div class="tc"><b>第一人称</b> 点「视角」切换到车内/步行的第一人称</div>
+            <div class="tc"><b>自定义按钮</b> 暂停菜单 →「🎛 自定义按钮」随意拖</div>
+          </div>
+        </details>
+        <div class="footnote">手机与平板横屏游玩，支持全屏与离线。电脑端点击画面后锁定鼠标视角。<br>版本 v8 · 2026-12-26 · 八车道 · 公交 B1/B2/N1 · 大楼大堂与车辆内饰 · 新主菜单 · 存档继续</div>
       </div>
     </div>
 
@@ -212,7 +235,7 @@
       <div class="menu-inner small">
         <div class="logo-sub" style="color:#ff5a6a">WASTED</div>
         <h2 class="pause-title" style="color:#ff6a7a">你倒下了</h2>
-        <p class="tagline">双岸市不会忘记任何人。在银鹭岛广场重生（医疗费 $200）。</p>
+        <p class="tagline">斯洛亚特市不会忘记任何人。在白鸥岛广场重生（医疗费 $200）。</p>
         <button id="respawn-btn" class="btn primary">重生（R）</button>
       </div>
     </div>
@@ -221,7 +244,7 @@
       <div class="rotate-box">
         <div class="rotate-ico">📱↻</div>
         <h2>请横屏游玩</h2>
-        <p>双岸市已为手机与平板横屏做了完整适配，请把设备转成横屏继续。</p>
+        <p>斯洛亚特市已为手机与平板横屏做了完整适配，请把设备转成横屏继续。</p>
         <button id="rotate-close" class="btn ghost">仍然竖屏游玩</button>
       </div>
     </div>
@@ -229,7 +252,7 @@
     <div id="loading">
       <div class="loading-box">
         <div class="spinner"></div>
-        <div id="loading-text">正在构建双岸市…</div>
+        <div id="loading-text">正在构建斯洛亚特市…</div>
       </div>
     </div>
   </div>
