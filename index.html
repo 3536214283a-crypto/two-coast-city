@@ -154,7 +154,7 @@
         <div class="logo-cn">斯 洛 亚 特 市</div>
         <p class="tagline">一湾银镜海峡，两座霓虹都市，两个主角，一场横跨斯洛亚特的亡命之旅。</p>
         <div class="feature-row">
-          <span>🌃 15×15 开放世界</span><span>🛣 八车道大道</span><span>🌉 斯洛亚特跨海大桥</span><span>🚌 公交 B1 / B2 / N1</span><span>🚇 地铁滨海环线</span><span>🚓 警车追捕</span><span>🏬 16 种主题建筑室内</span><span>🚗 车辆内饰 · 第一人称</span><span>👤 精细人物建模</span><span>👥 双主角切换</span><span>🚇 地铁换乘</span><span>🛒 商店 · 咖啡厅消费</span><span>🚓 警车拦截</span><span>🎯 主线任务</span><span>🗺 全屏地图</span><span>📱 手机平板适配</span>
+          <span>🌃 15×15 开放世界</span><span>🛣 八车道大道</span><span>🌉 斯洛亚特跨海大桥</span><span>🚌 公交 B1 / B2 / N1</span><span>🚇 地铁 7 线 · 199 站</span><span>🚓 警车追捕</span><span>🏬 16 种主题建筑室内</span><span>🚗 车辆内饰 · 第一人称</span><span>👤 精细人物建模</span><span>👥 双主角切换</span><span>🚇 地铁换乘</span><span>🛒 商店 · 咖啡厅消费</span><span>🚓 警车拦截</span><span>🎯 主线任务</span><span>🗺 全屏地图</span><span>📱 手机平板适配</span>
         </div>
         <div class="menu-buttons">
           <button id="new-game-btn" class="btn primary">▶ 新 游 戏</button>
@@ -184,14 +184,14 @@
             <div class="tc"><b>右侧滑屏</b> 转动视角</div>
             <div class="tc"><b>右下按键</b> 开火、瞄准、跳跃、换弹、上下车、视角</div>
             <div class="tc"><b>公交</b> 站台等车靠近按「上车」，车内可拉铃、下车、劫持</div>
-            <div class="tc"><b>地铁</b> 地面入口塔「M」处按主按钮打开线路面板，$3 换乘 4 站</div>
+            <div class="tc"><b>地铁</b> 地面入口塔「M」处按主按钮打开线路面板；7 条线路 199 站、24 座换乘站，单程 $3</div>
             <div class="tc"><b>商店</b> 百货/咖啡厅柜台按主按钮，打开面板选购防弹衣、医疗包、弹药、饮品</div>
             <div class="tc"><b>警车</b> 通缉上升后警车追捕，停稳会下车警戒，靠近即被警告</div>
             <div class="tc"><b>第一人称</b> 点「视角」切换到车内/步行的第一人称</div>
             <div class="tc"><b>自定义按钮</b> 主菜单「设置」或暂停菜单 →「🎛 自定义按钮布局」随意拖</div>
           </div>
         </details>
-        <div class="footnote">手机与平板横屏游玩，支持全屏与离线。电脑端点击画面后锁定鼠标视角。<br>版本 v10 · 2026-12-27 · 八车道 · 公交 B1/B2/N1 · 地铁滨海环线 · 警车追捕 · 商店消费 · 16 种主题建筑室内 · 精细人物建模 · 设置与按钮自定义 · 存档继续</div>
+        <div class="footnote">手机与平板横屏游玩，支持全屏与离线。电脑端点击画面后锁定鼠标视角。<br>版本 v12 · 2026-12-27 · 八车道 · 公交 B1/B2/N1 · 地铁 7 线 199 站 · 警车追捕 · 商店消费 · 16 种主题建筑室内 · 精细人物建模 · 设置与按钮自定义 · 存档继续</div>
       </div>
     </div>
 
@@ -245,12 +245,40 @@
     </div>
 
     <div id="metro-panel" class="overlay">
-      <div class="menu-inner small metro-card">
-        <div class="logo-sub">SLOYAT METRO · 滨海环线</div>
-        <h2 class="pause-title">🚇 乘地铁</h2>
-        <p id="metro-hint" class="metro-hint">单程 $3 · 共 4 站</p>
-        <div id="metro-stops" class="metro-stops"></div>
-        <button id="metro-close" class="btn ghost">关闭</button>
+      <div class="metro-card" role="dialog" aria-label="地铁网络">
+        <div class="metro-head">
+          <div class="metro-brand">
+            <div class="logo-sub">SLOYAT METRO · 滨海地铁网络</div>
+            <h2 class="metro-title">地铁线路</h2>
+            <div class="metro-sub" id="metro-summary">7 条线路 · 199 座车站 · 24 座换乘站 · 单程 $3</div>
+          </div>
+          <button id="metro-close" class="metro-x" aria-label="关闭">×</button>
+        </div>
+        <div class="metro-grid">
+          <div class="metro-mapcol">
+            <div class="metro-mapwrap">
+              <canvas id="metro-map" width="520" height="520"></canvas>
+              <div class="metro-zoom">
+                <button id="metro-zoom-in" class="metro-zbtn" aria-label="放大">＋</button>
+                <button id="metro-zoom-out" class="metro-zbtn" aria-label="缩小">－</button>
+                <button id="metro-zoom-fit" class="metro-zbtn" aria-label="复位">⤢</button>
+              </div>
+            </div>
+            <div class="metro-lines" id="metro-lines"></div>
+          </div>
+          <div class="metro-infocol">
+            <div class="metro-linecard">
+              <div class="metro-rname" id="metro-route-name">—</div>
+              <div class="metro-rinfo" id="metro-route-info"></div>
+              <div class="metro-rdetail" id="metro-route-detail"></div>
+            </div>
+            <div class="metro-target" id="metro-target-info">目标站：请在列表或地图上选择</div>
+            <div class="metro-stops" id="metro-stops"></div>
+            <div class="metro-from" id="metro-from"></div>
+            <button id="metro-travel" class="btn primary metro-go" disabled>请选择目标站</button>
+            <div class="metro-hint">地图可拖动 / 缩放；蓝圈为换乘站；同一线可选任意站点，换乘请点击带「换乘」的站点或地图上的蓝圈。</div>
+          </div>
+        </div>
       </div>
     </div>
 
