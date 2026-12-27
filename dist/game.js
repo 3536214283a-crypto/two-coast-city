@@ -2572,6 +2572,7 @@ function damagePlayer(dmg, src) {
 }
 function die() {
   if (state === 'dead') return;
+  if (typeof METRO !== 'undefined') METRO.resetRide();
   state = 'dead';
   if (player.inCar) exitCar();
   input.firing = false; input.aimTouch = false; input.aimMouse = false; input.moveX = input.moveY = 0;
@@ -2583,6 +2584,7 @@ function die() {
 }
 function respawn() {
   if (state !== 'dead') return;
+  if (typeof METRO !== 'undefined') METRO.resetRide();
   $('death').classList.remove('show');
   player.health = 100; player.armor = 0;
   player.money = Math.max(0, player.money - 200);
@@ -4135,6 +4137,10 @@ var METRO = (function () {
   var CAR_SPACING = CAR_LEN + CAR_GAP; // 4.55
   var DWELL = 4.0, ACC = 2.4, BRAKE = 2.0, VMAX = 11.0, WRAP_TIME = 4.0;
   var M = 15.8, SPC = 32.2;
+  var HALL_HX = 2.3, HALL_HZ = 2.7, HALL_TOP = 0.16, HALL_WALL_H = 3.5;
+  var ESC_TOP_X = 5.0, GATE_OFF = 0.65, DOOR_HALF = 0.92, INNER_HALF = 1.12;
+  var ESC_Z = 0.58, ESC_LANE_HALF = 0.44, ESC_STEP_LEN = 0.56, ESC_SPEED = 1.15, ESC_STEPS_MAX = 26;
+  var PLAT_TOP = HALL_TOP; // placeholder, overwritten per station below
   var LINE_COLORS = [0xe23b4f, 0x2f7de1, 0x39b86b, 0xf0a431, 0x8b5bd6, 0x22a9a4, 0x9aa4b2];
   var LINE_HEX = ['#e23b4f', '#2f7de1', '#39b86b', '#f0a431', '#8b5bd6', '#22a9a4', '#9aa4b2'];
   var LINE_DEFS = [
@@ -4161,7 +4167,11 @@ var METRO = (function () {
   var H = {}, mats = {}, buckets = {}, base = 1;
   var carSlots = 0, carBodyIM = null, carRoofIM = null, carWinIM = null, carStripeIM = null;
   var carDoorIM = null, carHoleIM = null, DOOR_Z = [-1.46, -0.49, 0.49, 1.46];
-  var passBodyIM = null, passHeadIM = null, passengers = [];
+  var carInFloorIM = null, carInCeilIM = null, carInWallIM = null, carInDoorIM = null, carInDoorWinIM = null;
+  var carSeatIM = null, carSeatBackIM = null, carPoleIM = null, carRailIM = null, carStrapIM = null, carLightIM = null, carInWinIM = null;
+  var escIM = null;
+  var ticketStation = null, destination = null, riding = null;
+  var HALL_RECT = { hx: HALL_HX + 0.25, hz: HALL_HZ + 0.25 };  var passBodyIM = null, passHeadIM = null, passengers = [];
   var tGlobal = 0, lastAnnounce = -99;
   var PASS_COLORS = [0x2b3b52, 0x4a4f63, 0x7a3d3d, 0x2f5d55, 0x6b5a44, 0x3c3a55, 0x9a7b4f, 0x415a7a];
   var SKIN_COLORS = [0xf0c8a0, 0xe0b084, 0xc68d5f, 0x9a6a45, 0xf4d5b8];
@@ -4264,19 +4274,34 @@ var METRO = (function () {
     }
     return false;
   }
-  function chooseBooth(st) {
+  function tryBooth(st) {
     var c0 = Math.cos(st.yaw), s0 = -Math.sin(st.yaw);
-    var cands = [[1, 17.4], [-1, 17.4], [1, 18.6], [-1, 18.6], [1, 16.4], [-1, 16.4], [1, 15.6], [-1, 15.6]];
+    var cands = [];
+    // 优先人行道：面宽 4.6m 的站厅放在路缘 8m 与建筑红线约 15.5m 之间
+    for (var d0 = 10.2; d0 <= 13.4; d0 += 0.3) { cands.push([1, d0]); cands.push([-1, d0]); }
+    for (var d1 = 13.7; d1 <= 24.0; d1 += 0.4) { cands.push([1, d1]); cands.push([-1, d1]); }
     for (var i = 0; i < cands.length; i++) {
       var sg = cands[i][0], d = cands[i][1];
       var sx = c0 * sg, sz = s0 * sg;
       var bx = st.x + sx * d, bz = st.z + sz * d;
-      if (!rectBusy(bx - 1.35, bx + 1.35, bz - 1.45, bz + 1.45)) {
-        return { sx: sx, sz: sz, bx: bx, bz: bz, dist: d };
+      var tx = Math.sin(st.yaw), tz = Math.cos(st.yaw);
+      var ex = HALL_HX + 0.35, ez = HALL_HZ + 0.35;
+      var x1 = bx - Math.abs(sx) * ex - Math.abs(tx) * ez;
+      var x2 = bx + Math.abs(sx) * ex + Math.abs(tx) * ez;
+      var z1 = bz - Math.abs(sz) * ex - Math.abs(tz) * ez;
+      var z2 = bz + Math.abs(sz) * ex + Math.abs(tz) * ez;
+      if (!rectBusy(x1, x2, z1, z2)) {
+        return { sx: sx, sz: sz, bx: bx, bz: bz, dist: d, hx: ex, hz: ez, sg: sg };
       }
     }
+    return null;
+  }
+  function chooseBooth(st) {
+    var b = tryBooth(st);
+    if (b) return b;
+    var c0 = Math.cos(st.yaw), s0 = -Math.sin(st.yaw);
     var sx2 = c0, sz2 = s0;
-    return { sx: sx2, sz: sz2, bx: st.x + sx2 * 17.4, bz: st.z + sz2 * 17.4, dist: 17.4 };
+    return { sx: sx2, sz: sz2, bx: st.x + sx2 * 17.4, bz: st.z + sz2 * 17.4, dist: 17.4, hx: HALL_HX + 0.35, hz: HALL_HZ + 0.35, sg: 1, fallback: true };
   }
 
   // ---------- setup data ----------
@@ -4306,10 +4331,28 @@ var METRO = (function () {
           name: nm.zh, en: nm.en, interchange: false, terminus: (!def.ring && (si === 0 || si === ss.length - 1)),
           links: [], major: false
         };
-        var b = chooseBooth(st);
-        st.sx = b.sx; st.sz = b.sz; st.bx = b.bx; st.bz = b.bz; st.sideDist = b.dist;
+        var b = tryBooth(st);
+        if (!b) {
+          // 落在海面/桥面的站：沿线路把站点挪到最近的可用陆地人行道，站台与站厅一起挪
+          for (var off = 4; off <= 96 && !b; off += 4) {
+            for (var di = 0; di < 2 && !b; di++) {
+              var s2 = s + (di === 0 ? off : -off);
+              if (!line.ring && (s2 < 2.2 || s2 > line.L - 2.2)) continue;
+              s2 = ((s2 % line.L) + line.L) % line.L;
+              var p2 = linePointAt(line, s2);
+              var st2 = { x: p2.x, z: p2.z, yaw: p2.yaw, Y: line.Y };
+              var b2 = tryBooth(st2);
+              if (b2) {
+                s = s2; p = p2; b = b2;
+                st.s = s; st.x = p.x; st.z = p.z; st.yaw = p.yaw;
+                ss[si] = s;
+              }
+            }
+          }
+        }
+        if (!b) b = chooseBooth(st);
+        st.sx = b.sx; st.sz = b.sz; st.bx = b.bx; st.bz = b.bz; st.sideDist = b.dist; st.sgn = b.sg;
         st.side = [b.sx, b.sz];
-        buildingRects.push({ x1: st.bx - 1.25, x2: st.bx + 1.25, z1: st.bz - 1.35, z2: st.bz + 1.35, metro: true });
         line.stations.push(st); stations.push(st); stationById[st.id] = st;
         if (!nameToStation[st.name]) nameToStation[st.name] = st;
       }
@@ -4379,11 +4422,11 @@ var METRO = (function () {
   }
 
   // ---------- instancing ----------
-  function inst(key, mat, geo, x, y, z, sx, sy, sz, yaw, color) {
+  function inst(key, mat, geo, x, y, z, sx, sy, sz, yaw, color, roll) {
     var b = buckets[key];
     if (!b) { b = buckets[key] = { mat: mat, geo: geo, items: [], colored: false }; }
     if (color != null) b.colored = true;
-    b.items.push({ x: x, y: y, z: z, sx: sx, sy: sy, sz: sz, yaw: yaw || 0, color: color });
+    b.items.push({ x: x, y: y, z: z, sx: sx, sy: sy, sz: sz, yaw: yaw || 0, color: color, roll: roll || 0 });
   }
   function finalizeBuckets() {
     var G_BOX = new T.BoxGeometry(1, 1, 1);
@@ -4394,7 +4437,9 @@ var METRO = (function () {
       var im = new T.InstancedMesh(b.geo === 'cyl' ? G_CYL : G_BOX, b.mat, b.items.length);
       for (var i = 0; i < b.items.length; i++) {
         var it = b.items[i];
-        dm.position.set(it.x, it.y, it.z); dm.rotation.set(0, it.yaw, 0); dm.scale.set(it.sx, it.sy, it.sz); dm.updateMatrix();
+        dm.rotation.order = 'YXZ';
+        dm.rotation.set(0, it.yaw, it.roll || 0);
+        dm.position.set(it.x, it.y, it.z); dm.scale.set(it.sx, it.sy, it.sz); dm.updateMatrix();
         im.setMatrixAt(i, dm.matrix);
         if (it.color != null) { col.set(it.color); im.setColorAt(i, col); }
       }
@@ -4416,14 +4461,30 @@ var METRO = (function () {
     mats.col = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.48, metalness: 0.22 });
     mats.light = new T.MeshBasicMaterial({ color: 0xffdf8a });
     mats.wood = new T.MeshStandardMaterial({ color: 0x7a5736, roughness: 0.85 });
-  }
+    mats.inner = new T.MeshStandardMaterial({ color: 0xdfe5ec, roughness: 0.8, metalness: 0.08 });
+    mats.infloor = new T.MeshStandardMaterial({ color: 0x39424d, roughness: 0.72, metalness: 0.22 });
+    mats.seat = new T.MeshStandardMaterial({ color: 0x2f5b8a, roughness: 0.78, metalness: 0.05 });
+    mats.seat2 = new T.MeshStandardMaterial({ color: 0xe0a23a, roughness: 0.78, metalness: 0.05 });
+    mats.inwin = new T.MeshStandardMaterial({ color: 0x9ad9f2, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false });
+    mats.esc = new T.MeshStandardMaterial({ color: 0xb8c2ce, roughness: 0.36, metalness: 0.78 });
+    mats.led = new T.MeshBasicMaterial({ color: 0x53ff9a });
+    mats.ledRed = new T.MeshBasicMaterial({ color: 0xff5a5a });  }
 
   // ---------- station geometry helpers ----------
-  function stBox(st, key, mat, lx, ly, lz, w, h, d, color) {
+  function stBox(st, key, mat, lx, ly, lz, w, h, d, color, roll) {
     var tx = Math.sin(st.yaw), tz = Math.cos(st.yaw);
     var wx = st.x + st.sx * lx + tx * lz;
     var wz = st.z + st.sz * lx + tz * lz;
-    inst(key, mat, 'box', wx, ly, wz, w, h, d, st.yaw, color);
+    inst(key, mat, 'box', wx, ly, wz, w, h, d, st.yaw, color, roll);
+  }
+  function stWorld(st, lx, lz) {
+    var tx = Math.sin(st.yaw), tz = Math.cos(st.yaw);
+    return { x: st.x + st.sx * lx + tx * lz, z: st.z + st.sz * lx + tz * lz };
+  }
+  function stLocal(st, wx, wz) {
+    var dx = wx - st.x, dz = wz - st.z;
+    var tx = Math.sin(st.yaw), tz = Math.cos(st.yaw);
+    return { lx: dx * st.sx + dz * st.sz, lz: dx * tx + dz * tz };
   }
   function stCyl(st, key, mat, lx, lz, h, yBase, dia) {
     var tx = Math.sin(st.yaw), tz = Math.cos(st.yaw);
@@ -4463,57 +4524,66 @@ var METRO = (function () {
   function buildStations() {
     stations.forEach(function (st) {
       var Y = st.Y, C = st.line.color, sd = st.sideDist;
-      // platform
+      var platTop = Y + 0.06;
+      var escBotX = sd - HALL_HX, hallOutX = sd + HALL_HX;
+      st.platTop = platTop; st.escBotX = escBotX; st.hallOutX = hallOutX; st.gateX = sd - GATE_OFF;
+      var escRun = Math.max(0.5, escBotX - ESC_TOP_X);
+      var rise = platTop - HALL_TOP;
+      var sgn = st.sgn || 1;
+      var ang = Math.atan2(rise, escRun);
+      var roll = -ang * sgn;
+      var slopeLen = Math.hypot(escRun, rise);
+      var midX = (ESC_TOP_X + escBotX) / 2;
+      var midY = (platTop + HALL_TOP) / 2;
+      st.escRun = escRun; st.escRoll = roll; st.escAngle = ang; st.escSlopeLen = slopeLen;
+      // ---- platform ----
       stBox(st, 'plat', mats.plat, 3.15, Y - 0.09, 0, 2.8, 0.3, PLAT_LEN);
       stBox(st, 'light', mats.light, 1.83, Y + 0.075, 0, 0.2, 0.03, PLAT_LEN);
-      // 盲道（黄色警示带）
       stBox(st, 'linecol', mats.col, 2.28, Y + 0.085, 0, 0.34, 0.025, PLAT_LEN - 1.0, 0xd9b23a);
       // roof & posts
       stBox(st, 'roof', mats.roof, 3.1, Y + 4.18, 0, 3.85, 0.13, PLAT_LEN + 1.2);
       stBox(st, 'linecol', mats.col, 3.1, Y + 4.28, 0, 0.5, 0.1, PLAT_LEN + 0.6, C);
+      stBox(st, 'light', mats.light, 3.1, Y + 4.08, 8.0, 0.22, 0.04, 8.0);
+      stBox(st, 'light', mats.light, 3.1, Y + 4.08, -8.0, 0.22, 0.04, 8.0);
       stBox(st, 'steel', mats.steel, 1.55, Y + 2.12, (PLAT_LEN / 2 - 1.6), 0.18, 3.9, 0.18);
       stBox(st, 'steel', mats.steel, 1.55, Y + 2.12, -(PLAT_LEN / 2 - 1.6), 0.18, 3.9, 0.18);
       stBox(st, 'steel', mats.steel, 4.55, Y + 2.12, (PLAT_LEN / 2 - 1.6), 0.18, 3.9, 0.18);
       stBox(st, 'steel', mats.steel, 4.55, Y + 2.12, -(PLAT_LEN / 2 - 1.6), 0.18, 3.9, 0.18);
-      // back glass
-      stBox(st, 'glass', mats.glass, 4.62, Y + 1.75, 0, 0.07, 1.65, PLAT_LEN - 5.5);
+      // back glass split around escalator landing opening
+      stBox(st, 'glass', mats.glass, 4.62, Y + 1.75, 6.85, 0.07, 1.65, 10.8);
+      stBox(st, 'glass', mats.glass, 4.62, Y + 1.75, -6.85, 0.07, 1.65, 10.8);
+      stBox(st, 'steel', mats.steel, 4.62, Y + 1.55, 1.45, 0.1, 3.1, 0.1);
+      stBox(st, 'steel', mats.steel, 4.62, Y + 1.55, -1.45, 0.1, 3.1, 0.1);
+      stBox(st, 'linecol', mats.col, 4.62, Y + 3.35, 0, 0.12, 0.45, 2.95, C);
+      // platforms ends guard
+      stBox(st, 'steel', mats.steel, 3.15, Y + 0.7, PLAT_LEN / 2 - 0.2, 2.75, 1.25, 0.1);
+      stBox(st, 'steel', mats.steel, 3.15, Y + 0.7, -(PLAT_LEN / 2 - 0.2), 2.75, 1.25, 0.1);
       // benches
       stBox(st, 'wood', mats.wood, 4.05, Y + 0.53, 8.6, 0.55, 0.12, 2.3);
       stBox(st, 'wood', mats.wood, 4.05, Y + 0.53, -8.6, 0.55, 0.12, 2.3);
+      stBox(st, 'steel', mats.steel, 4.33, Y + 0.88, 8.6, 0.07, 0.65, 2.3);
+      stBox(st, 'steel', mats.steel, 4.33, Y + 0.88, -8.6, 0.07, 0.65, 2.3);
       // platform columns
       stCyl(st, 'concCyl', mats.conc, 3.15, 11.2, Math.max(0.5, Y - 0.24), 0, 0.6);
       stCyl(st, 'concCyl', mats.conc, 3.15, -11.2, Math.max(0.5, Y - 0.24), 0, 0.6);
-      // pedestrian bridge deck from platform to tower
-      var x1 = 4.6, x2 = sd - 1.05;
-      var bl = Math.max(0.4, x2 - x1), bc = (x1 + x2) / 2;
-      stBox(st, 'plat', mats.plat, bc, Y - 0.02, 0, bl, 0.2, 2.4);
-      stBox(st, 'steel', mats.steel, bc, Y + 0.42, 1.18, bl, 0.84, 0.07);
-      stBox(st, 'steel', mats.steel, bc, Y + 0.42, -1.18, bl, 0.84, 0.07);
-      stCyl(st, 'concCyl', mats.conc, bc, 0, Math.max(0.5, Y - 0.32), 0, 0.55);
-      // tower (booth)
-      stBox(st, 'conc', mats.conc, sd, (Y + 0.35) / 2, 0, 2.1, Y + 0.3, 2.4);
-      stBox(st, 'roof', mats.roof, sd, Y + 0.42, 0, 2.45, 0.16, 2.75);
-      stBox(st, 'linecol', mats.col, sd, 3.3, 0, 2.14, 0.62, 2.44, C);
-      stBox(st, 'linecol', mats.col, sd, Y + 0.12, 0, 2.14, 0.22, 2.44, C);
-      var doorX = sd - 1.04;
-      stBox(st, 'dark', mats.dark, doorX, 1.25, 0, 0.08, 2.3, 1.3);
-      stBox(st, 'light', mats.light, doorX - 0.03, 2.44, 0, 0.1, 0.12, 1.6);
-      stBox(st, 'plat', mats.plat, sd, 0.06, 0, 2.4, 0.12, 2.7);
-      // ---- platform screen doors (glass, aligned to 24 train door positions) ----
+      // ---- top landing ----
+      var landMid = (4.55 + ESC_TOP_X) / 2;
+      stBox(st, 'plat', mats.plat, landMid, Y - 0.03, 0, ESC_TOP_X - 4.55 + 0.15, 0.18, 2.9);
+      stBox(st, 'linecol', mats.col, 4.75, Y + 0.075, 0, 0.28, 0.025, 2.5, 0xd9b23a);
+      // ---- PSD (4 doors x 6 cars) ----
       var doorGaps = [];
       for (var cj = 0; cj < CARS; cj++) {
         var cz = (cj - (CARS - 1) / 2) * CAR_SPACING;
         for (var dk = 0; dk < 4; dk++) doorGaps.push(cz + DOOR_Z[dk]);
       }
       doorGaps.sort(function (a, b) { return a - b; });
-      var gapW = 0.78, segStart = -PLAT_LEN / 2 + 0.35;
+      var gapW = 0.74, segStart = -PLAT_LEN / 2 + 0.35;
       for (var dg = 0; dg < doorGaps.length; dg++) {
         var gs = doorGaps[dg] - gapW / 2;
         if (gs > segStart + 0.08) {
           var segLen = gs - segStart;
           stBox(st, 'glass', mats.glass, 1.98, Y + 0.84, segStart + segLen / 2, 0.045, 1.58, segLen);
           stBox(st, 'steel', mats.steel, 1.95, Y + 0.2, segStart + segLen / 2, 0.08, 0.16, segLen);
-          // door posts at both edges
           stBox(st, 'steel', mats.steel, 1.98, Y + 0.9, gs - 0.03, 0.09, 1.85, 0.07);
         }
         segStart = doorGaps[dg] + gapW / 2;
@@ -4524,28 +4594,105 @@ var METRO = (function () {
         stBox(st, 'steel', mats.steel, 1.95, Y + 0.2, segStart + lastLen / 2, 0.08, 0.16, lastLen);
       }
       stBox(st, 'steel', mats.steel, 1.95, Y + 1.68, 0, 0.12, 0.1, PLAT_LEN - 0.6);
-      // ---- ticket vending machines + fare gates at street entrance ----
-      stBox(st, 'dark', mats.dark, sd - 2.25, 0.88, 1.95, 0.72, 1.76, 0.82);
-      stBox(st, 'light', mats.light, sd - 2.25, 1.42, 1.95, 0.04, 0.46, 0.62);
-      stBox(st, 'dark', mats.dark, sd - 2.25, 0.88, -1.95, 0.72, 1.76, 0.82);
-      stBox(st, 'light', mats.light, sd - 2.25, 1.42, -1.95, 0.04, 0.46, 0.62);
-      stBox(st, 'steel', mats.steel, sd - 1.98, 0.55, 0.96, 0.26, 1.1, 0.22);
-      stBox(st, 'steel', mats.steel, sd - 1.98, 0.55, -0.96, 0.26, 1.1, 0.22);
-      stBox(st, 'linecol', mats.col, sd - 1.98, 1.13, 0.96, 0.3, 0.08, 0.24, 0xffd54a);
-      stBox(st, 'linecol', mats.col, sd - 1.98, 1.13, -0.96, 0.3, 0.08, 0.24, 0xffd54a);
-      // ---- route map board, bins, help point ----
+      // platform info boards, bins, help point
       stBox(st, 'dark', mats.dark, 4.5, Y + 1.72, 5.4, 0.08, 0.92, 2.3);
       stBox(st, 'linecol', mats.col, 4.45, Y + 2.2, 5.4, 0.1, 0.06, 2.4, C);
       stBox(st, 'linecol', mats.col, 4.45, Y + 1.24, 5.4, 0.1, 0.06, 2.4, C);
       stBox(st, 'poly', mats.col, 4.5, Y + 1.72, 5.4, 0.05, 0.7, 2.0, 0x9ad9f2);
       stBox(st, 'dark', mats.dark, 4.05, Y + 0.38, 10.6, 0.42, 0.72, 0.42);
       stBox(st, 'dark', mats.dark, 4.05, Y + 0.38, -10.6, 0.42, 0.72, 0.42);
-      stBox(st, 'linecol', mats.col, 2.6, Y + 1.15, 3.4, 0.16, 2.3, 0.16, 0x2f7de1);
-      stBox(st, 'linecol', mats.col, 2.6, Y + 2.32, 3.4, 0.3, 0.26, 0.3, 0x7df3ff);
-      // interchange extra cyan frame band
+      stBox(st, 'linecol', mats.col, 2.65, Y + 1.15, 3.4, 0.16, 2.3, 0.16, 0x2f7de1);
+      stBox(st, 'linecol', mats.col, 2.65, Y + 2.32, 3.4, 0.3, 0.26, 0.3, 0x7df3ff);
       if (st.interchange) {
         stBox(st, 'linecol', mats.col, 3.1, Y + 4.36, 0, 3.98, 0.08, PLAT_LEN + 1.33, 0x7df3ff);
       }
+      // ---- escalator (2 lanes, animated steps) ----
+      // trunk / structure
+      stBox(st, 'dark', mats.dark, midX, midY - 0.2, 0, slopeLen, 0.34, 2.3, null, roll);
+      for (var bz = -1; bz <= 1; bz += 2) {
+        var zz = bz * 1.13;
+        stBox(st, 'glass', mats.glass, midX, midY + 0.52, zz, slopeLen, 1.0, 0.06, null, roll);
+        stBox(st, 'steel', mats.steel, midX, midY + 1.03, zz, slopeLen, 0.1, 0.17, null, roll);
+        stBox(st, 'steel', mats.steel, midX, midY - 0.02, zz * 0.99, slopeLen, 0.18, 0.1, null, roll);
+      }
+      stBox(st, 'glass', mats.glass, midX, midY + 0.42, 0, slopeLen, 0.78, 0.05, null, roll);
+      stBox(st, 'steel', mats.steel, midX, midY + 0.86, 0, slopeLen, 0.07, 0.12, null, roll);
+      // comb plates at ends
+      stBox(st, 'linecol', mats.col, ESC_TOP_X + 0.2, platTop + 0.015, 0, 0.36, 0.03, 2.36, 0xf2c94c);
+      stBox(st, 'linecol', mats.col, escBotX - 0.2, HALL_TOP + 0.015, 0, 0.36, 0.03, 2.36, 0xf2c94c);
+      // support legs
+      for (var lf = 1; lf <= 3; lf++) {
+        var lxp = ESC_TOP_X + escRun * (lf / 4);
+        var supY = HALL_TOP + rise * (escBotX - lxp) / escRun;
+        stCyl(st, 'concCyl', mats.conc, lxp, 0, Math.max(0.6, supY - 0.3), 0, 0.46);
+      }
+      // ---- street-level hall ----
+      var wallT = 0.14;
+      var wallY = HALL_TOP + HALL_WALL_H / 2;
+      // floor
+      stBox(st, 'plat', mats.plat, sd, HALL_TOP / 2, 0, HALL_HX * 2, HALL_TOP, HALL_HZ * 2);
+      // outer wall (street side) with central door
+      var segL = HALL_HZ - DOOR_HALF, segC = (HALL_HZ + DOOR_HALF) / 2;
+      stBox(st, 'conc', mats.conc, hallOutX, wallY, segC, wallT, HALL_WALL_H, segL);
+      stBox(st, 'conc', mats.conc, hallOutX, wallY, -segC, wallT, HALL_WALL_H, segL);
+      var doorTop = HALL_TOP + 2.55, lintH = HALL_TOP + HALL_WALL_H - doorTop;
+      stBox(st, 'conc', mats.conc, hallOutX, (doorTop + HALL_TOP + HALL_WALL_H) / 2, 0, wallT, lintH, DOOR_HALF * 2);
+      stBox(st, 'steel', mats.steel, hallOutX, HALL_TOP + 1.28, DOOR_HALF, 0.2, 2.55, 0.12);
+      stBox(st, 'steel', mats.steel, hallOutX, HALL_TOP + 1.28, -DOOR_HALF, 0.2, 2.55, 0.12);
+      stBox(st, 'linecol', mats.col, hallOutX + 0.09, 3.12, 0, 0.08, 0.52, 2.55, C);
+      stBox(st, 'light', mats.light, hallOutX + 0.14, 3.42, 0, 0.03, 0.08, 2.0);
+      // canopy over street door
+      stBox(st, 'roof', mats.roof, hallOutX + 0.7, 3.78, 0, 1.5, 0.12, 3.9);
+      stBox(st, 'linecol', mats.col, hallOutX + 1.44, 3.78, 0, 0.1, 0.16, 3.9, C);
+      // side walls
+      stBox(st, 'conc', mats.conc, sd, wallY, HALL_HZ, HALL_HX * 2 + wallT, HALL_WALL_H, wallT);
+      stBox(st, 'conc', mats.conc, sd, wallY, -HALL_HZ, HALL_HX * 2 + wallT, HALL_WALL_H, wallT);
+      stBox(st, 'linecol', mats.col, sd, HALL_TOP + HALL_WALL_H - 0.18, HALL_HZ + 0.04, HALL_HX * 2 - 0.3, 0.16, 0.06, C);
+      stBox(st, 'linecol', mats.col, sd, HALL_TOP + HALL_WALL_H - 0.18, -HALL_HZ - 0.04, HALL_HX * 2 - 0.3, 0.16, 0.06, C);
+      stBox(st, 'glass', mats.glass, sd + 0.7, HALL_TOP + 1.75, HALL_HZ - 0.02, 1.7, 0.95, 0.06);
+      stBox(st, 'glass', mats.glass, sd + 0.7, HALL_TOP + 1.75, -HALL_HZ + 0.02, 1.7, 0.95, 0.06);
+      // inner wall (escalator side) with opening for both lanes
+      var isegL = HALL_HZ - 1.28, isegC = (HALL_HZ + 1.28) / 2;
+      stBox(st, 'conc', mats.conc, escBotX, wallY, isegC, wallT, HALL_WALL_H, isegL);
+      stBox(st, 'conc', mats.conc, escBotX, wallY, -isegC, wallT, HALL_WALL_H, isegL);
+      var innerTop = HALL_TOP + 2.75;
+      stBox(st, 'conc', mats.conc, escBotX, (innerTop + HALL_TOP + HALL_WALL_H) / 2, 0, wallT, HALL_TOP + HALL_WALL_H - innerTop, 2.56);
+      stBox(st, 'steel', mats.steel, escBotX, HALL_TOP + 1.38, 1.28, 0.16, 2.7, 0.1);
+      stBox(st, 'steel', mats.steel, escBotX, HALL_TOP + 1.38, -1.28, 0.16, 2.7, 0.1);
+      stBox(st, 'linecol', mats.col, escBotX + 0.08, 3.2, 0, 0.06, 0.42, 2.5, C);
+      // roof
+      stBox(st, 'roof', mats.roof, sd, HALL_TOP + HALL_WALL_H + 0.1, 0, HALL_HX * 2 + 0.45, 0.18, HALL_HZ * 2 + 0.45);
+      stBox(st, 'glass', mats.glass, sd + 0.2, HALL_TOP + HALL_WALL_H + 0.2, 0, 1.5, 0.04, 2.6);
+      stBox(st, 'dark', mats.dark, hallOutX + 0.12, HALL_TOP + HALL_WALL_H + 0.75, 0, 0.14, 0.92, 3.4);
+      stBox(st, 'linecol', mats.col, hallOutX + 0.2, HALL_TOP + HALL_WALL_H + 0.75, 0, 0.05, 0.52, 3.0, C);
+      // interior lights
+      stBox(st, 'light', mats.light, sd + 0.4, HALL_TOP + HALL_WALL_H - 0.12, 1.2, 2.4, 0.04, 0.22);
+      stBox(st, 'light', mats.light, sd + 0.4, HALL_TOP + HALL_WALL_H - 0.12, -1.2, 2.4, 0.04, 0.22);
+      // TVMs on side walls
+      for (var tz2 = -1; tz2 <= 1; tz2 += 2) {
+        stBox(st, 'dark', mats.dark, sd + 1.35, HALL_TOP + 0.9, tz2 * 2.32, 0.78, 1.8, 0.56);
+        stBox(st, 'light', mats.light, sd + 1.35, HALL_TOP + 1.46, tz2 * 2.02, 0.56, 0.46, 0.045);
+        stBox(st, 'linecol', mats.col, sd + 1.35, HALL_TOP + 1.9, tz2 * 2.32, 0.82, 0.1, 0.6, 0xf2c94c);
+      }
+      // fare gates
+      var gateX = st.gateX;
+      var postZ = [-1.95, -0.65, 0.65, 1.95];
+      for (var pi = 0; pi < postZ.length; pi++) {
+        stBox(st, 'dark', mats.dark, gateX, HALL_TOP + 0.52, postZ[pi], 0.56, 1.04, 0.24);
+        stBox(st, 'steel', mats.steel, gateX, HALL_TOP + 1.04, postZ[pi], 0.5, 0.06, 0.2);
+        stBox(st, 'led', mats.led, gateX - 0.1, HALL_TOP + 1.07, postZ[pi], 0.16, 0.025, 0.1);
+      }
+      var laneZ = [-1.3, 0, 1.3];
+      for (var li = 0; li < laneZ.length; li++) {
+        stBox(st, 'glass', mats.glass, gateX, HALL_TOP + 0.86, laneZ[li], 0.08, 0.5, 0.9);
+        stBox(st, 'linecol', mats.col, gateX, HALL_TOP + 0.6, laneZ[li], 0.1, 0.06, 0.95, 0xf2c94c);
+      }
+      stBox(st, 'dark', mats.dark, gateX, HALL_TOP + 0.58, 2.45, 0.5, 1.16, 0.9);
+      stBox(st, 'dark', mats.dark, gateX, HALL_TOP + 0.58, -2.45, 0.5, 1.16, 0.9);
+      // floor guide lines
+      stBox(st, 'linecol', mats.col, (hallOutX + gateX) / 2 + 0.05, HALL_TOP + 0.012, 0, Math.max(0.3, hallOutX - gateX - 0.4), 0.024, 0.3, 0xf2c94c);
+      stBox(st, 'linecol', mats.col, (escBotX + gateX) / 2, HALL_TOP + 0.012, 0, Math.max(0.3, gateX - escBotX - 0.3), 0.024, 0.3, 0x7df3ff);
+      // subtle platform door count label already in panel
     });
     // transfer skybridges for links
     (lines.links || []).forEach(function (lk) {
@@ -4603,14 +4750,40 @@ var METRO = (function () {
         if (st.major) {
           var spr2 = new T.Sprite(sm);
           spr2.scale.set(4.7, 1.18, 1);
-          var ex = st.x + st.sx * (st.sideDist - 0.75), ez = st.z + st.sz * (st.sideDist - 0.75);
-          spr2.position.set(ex, 5.4, ez); scene.add(spr2);
+          var ex = st.x + st.sx * (st.sideDist + HALL_HX + 0.15), ez = st.z + st.sz * (st.sideDist + HALL_HX + 0.15);
+          spr2.position.set(ex, 5.5, ez); scene.add(spr2);
         }
       } catch (e) {}
     });
   }
 
   // ---------- trains (instanced) ----------
+  function carPose(tr, j) {
+    var line = tr.line, L = line.L, N = (CARS - 1) / 2;
+    var cs = tr.pos + (j - N) * CAR_SPACING;
+    if (line.ring) { cs = ((cs % L) + L) % L; } else { cs = clamp(cs, 0.01, L - 0.01); }
+    var p = linePointAt(line, cs);
+    return { x: p.x, z: p.z, yaw: p.yaw };
+  }
+  function carLocalToWorld(pose, lx, lz) {
+    var s = Math.sin(pose.yaw), c = Math.cos(pose.yaw);
+    return { x: pose.x + c * lx + s * lz, z: pose.z - s * lx + c * lz };
+  }
+  function carSet(im, idx, pose, Yb, lx, ly, lz, sx, sy, sz) {
+    var s = Math.sin(pose.yaw), c = Math.cos(pose.yaw);
+    carDummy.position.set(pose.x + c * lx + s * lz, Yb + ly, pose.z - s * lx + c * lz);
+    carDummy.rotation.set(0, pose.yaw, 0); carDummy.scale.set(sx, sy, sz); carDummy.updateMatrix();
+    im.setMatrixAt(idx, carDummy.matrix);
+  }
+  function carHide(im, idx) {
+    carDummy.position.set(0, -1000, 0); carDummy.rotation.set(0, 0, 0); carDummy.scale.set(1, 1, 1); carDummy.updateMatrix();
+    im.setMatrixAt(idx, carDummy.matrix);
+  }
+  var carDummy = new T.Object3D();
+  function mkIM(geo, mat, count) {
+    var im = new T.InstancedMesh(geo, mat, count);
+    im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; scene.add(im); return im;
+  }
   function buildTrains() {
     lines.forEach(function (line) {
       var L = line.L, n = line.stS.length;
@@ -4619,7 +4792,7 @@ var METRO = (function () {
         var stIdx = Math.floor(k * n / count) % n;
         var tr = {
           line: line, pos: line.stS[stIdx], v: 0, stIdx: stIdx, state: 'dwell', dwell: DWELL + k * 2.0, dwellHold: DWELL + k * 2.0,
-          wrapT: 0, slotBase: trains.length * CARS, dir: 1
+          wrapT: 0, slotBase: trains.length * CARS, dir: 1, _intVis: false
         };
         line.trains.push(tr); trains.push(tr);
       }
@@ -4627,16 +4800,26 @@ var METRO = (function () {
     var total = trains.length * CARS;
     carSlots = total;
     function geo(w, h, d, dy) { var gg = new T.BoxGeometry(w, h, d); gg.translate(0, dy, 0); return gg; }
-    carBodyIM = new T.InstancedMesh(geo(2.5, 2.3, CAR_LEN, 1.35), mats.body, total);
-    carRoofIM = new T.InstancedMesh(geo(2.32, 0.24, CAR_LEN - 0.2, 2.6), mats.roof, total);
-    carWinIM = new T.InstancedMesh(geo(2.54, 0.82, CAR_LEN - 1.15, 1.72), mats.win, total);
-    carStripeIM = new T.InstancedMesh(geo(2.56, 0.34, CAR_LEN, 0.72), mats.col, total);
-    carDoorIM = new T.InstancedMesh(new T.BoxGeometry(0.07, 1.55, 0.62), mats.col, total * 8);
-    carHoleIM = new T.InstancedMesh(new T.BoxGeometry(0.04, 1.55, 0.62), mats.dark, total * 8);
-    [carBodyIM, carRoofIM, carWinIM, carStripeIM, carDoorIM, carHoleIM].forEach(function (im) {
-      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; scene.add(im);
-      if (im.count > total) im.name = 'metro-car-doors';
-    });
+    carBodyIM = mkIM(geo(2.5, 2.3, CAR_LEN, 1.35), mats.body, total);
+    carRoofIM = mkIM(geo(2.32, 0.24, CAR_LEN - 0.2, 2.6), mats.roof, total);
+    carWinIM = mkIM(geo(2.54, 0.82, CAR_LEN - 1.15, 1.72), mats.win, total);
+    carStripeIM = mkIM(geo(2.56, 0.34, CAR_LEN, 0.72), mats.col, total);
+    carDoorIM = mkIM(new T.BoxGeometry(0.07, 1.55, 0.62), mats.col, total * 8); carDoorIM.name = 'metro-car-doors';
+    carHoleIM = mkIM(new T.BoxGeometry(0.04, 1.55, 0.62), mats.dark, total * 8);
+    // interior
+    var unit = new T.BoxGeometry(1, 1, 1);
+    carInFloorIM = mkIM(unit, mats.infloor, total); carInFloorIM.name = 'metro-car-in-floor';
+    carInCeilIM = mkIM(unit, mats.inner, total); carInCeilIM.name = 'metro-car-in-ceil';
+    carLightIM = mkIM(unit, mats.light, total * 2); carLightIM.name = 'metro-car-in-light';
+    carInWallIM = mkIM(unit, mats.inner, total * 12); carInWallIM.name = 'metro-car-in-wall';
+    carInDoorIM = mkIM(unit, mats.inner, total * 8); carInDoorIM.name = 'metro-car-in-door';
+    carInDoorWinIM = mkIM(unit, mats.win, total * 8); carInDoorWinIM.name = 'metro-car-in-doorwin';
+    carSeatIM = mkIM(unit, mats.seat, total * 6); carSeatIM.name = 'metro-car-in-seat';
+    carSeatBackIM = mkIM(unit, mats.seat, total * 6); carSeatBackIM.name = 'metro-car-in-seatback';
+    carPoleIM = mkIM(new T.CylinderGeometry(0.035, 0.035, 1, 6), mats.steel, total * 4); carPoleIM.name = 'metro-car-in-pole';
+    carRailIM = mkIM(unit, mats.steel, total * 2); carRailIM.name = 'metro-car-in-rail';
+    carStrapIM = mkIM(unit, mats.seat2, total * 6); carStrapIM.name = 'metro-car-in-strap';
+    // door colors
     var dcol = new T.Color();
     trains.forEach(function (tr) {
       for (var sj = 0; sj < CARS * 8; sj++) { dcol.set(tr.line.color); carDoorIM.setColorAt(tr.slotBase * 8 + sj, dcol); }
@@ -4644,15 +4827,75 @@ var METRO = (function () {
     if (carDoorIM.instanceColor && carDoorIM.instanceColor.needsUpdate !== undefined) carDoorIM.instanceColor.needsUpdate = true;
     var col = new T.Color();
     trains.forEach(function (tr) {
-      for (var j = 0; j < CARS; j++) {
-        col.set(tr.line.color); carStripeIM.setColorAt(tr.slotBase + j, col);
-      }
+      for (var j = 0; j < CARS; j++) { col.set(tr.line.color); carStripeIM.setColorAt(tr.slotBase + j, col); }
+      for (var sj2 = 0; sj2 < CARS * 6; sj2++) { col.set(tr.line.color); carSeatIM.setColorAt(tr.slotBase * 6 + sj2, col); carSeatBackIM.setColorAt(tr.slotBase * 6 + sj2, col); }
     });
     if (carStripeIM.instanceColor && carStripeIM.instanceColor.needsUpdate !== undefined) carStripeIM.instanceColor.needsUpdate = true;
+    if (carSeatIM.instanceColor && carSeatIM.instanceColor.needsUpdate !== undefined) carSeatIM.instanceColor.needsUpdate = true;
+    if (carSeatBackIM.instanceColor && carSeatBackIM.instanceColor.needsUpdate !== undefined) carSeatBackIM.instanceColor.needsUpdate = true;
+    // hide interior initially
+    var hideAll = [carInFloorIM, carInCeilIM, carLightIM, carInWallIM, carInDoorIM, carInDoorWinIM, carSeatIM, carSeatBackIM, carPoleIM, carRailIM, carStrapIM];
+    hideAll.forEach(function (im) {
+      for (var ii = 0; ii < im.count; ii++) carHide(im, ii);
+      im.instanceMatrix.needsUpdate = true;
+    });
+  }
+  function updateInteriorTrain(tr, show) {
+    var N = (CARS - 1) / 2;
+    var WALLS = [[-2.15, -1.77], [-1.15, -0.80], [-0.18, 0.18], [0.80, 1.15], [1.77, 2.15]];
+    var open = 0;
+    if (tr.state === 'dwell') { var hold = tr.dwellHold || DWELL; open = clamp(Math.min((hold - tr.dwell) / 0.8, tr.dwell / 0.8), 0, 1); }
+    for (var j = 0; j < CARS; j++) {
+      var slot = tr.slotBase + j, Yb = tr.line.Y + 0.06;
+      if (!show) {
+        carHide(carInFloorIM, slot); carHide(carInCeilIM, slot);
+        var s2 = Math.sin(tr.line.L ? 0 : 0); // unused
+        for (var li = 0; li < 2; li++) { carHide(carLightIM, slot * 2 + li); carHide(carRailIM, slot * 2 + li); }
+        for (var wi = 0; wi < 12; wi++) carHide(carInWallIM, slot * 12 + wi);
+        for (var di = 0; di < 8; di++) { carHide(carInDoorIM, slot * 8 + di); carHide(carInDoorWinIM, slot * 8 + di); }
+        for (var si2 = 0; si2 < 6; si2++) { carHide(carSeatIM, slot * 6 + si2); carHide(carSeatBackIM, slot * 6 + si2); carHide(carStrapIM, slot * 6 + si2); }
+        for (var pi2 = 0; pi2 < 4; pi2++) carHide(carPoleIM, slot * 4 + pi2);
+        continue;
+      }
+      var pose = carPose(tr, j), p = pose;
+      carSet(carInFloorIM, slot, p, Yb, 0, 0.14, 0, 2.06, 0.06, CAR_LEN - 0.3);
+      carSet(carInCeilIM, slot, p, Yb, 0, 2.42, 0, 2.06, 0.05, CAR_LEN - 0.3);
+      for (var li2 = 0; li2 < 2; li2++) {
+        carSet(carLightIM, slot * 2 + li2, p, Yb, 0, 2.38, li2 === 0 ? 1.05 : -1.05, 0.26, 0.03, 1.8);
+        carSet(carRailIM, slot * 2 + li2, p, Yb, (li2 === 0 ? -1 : 1) * 0.42, 2.14, 0, 0.035, 0.035, CAR_LEN - 0.5);
+      }
+      for (var si = 0; si < 2; si++) {
+        var side = si === 0 ? -1 : 1;
+        for (var wi2 = 0; wi2 < 5; wi2++) {
+          var a = WALLS[wi2][0], b = WALLS[wi2][1];
+          carSet(carInWallIM, slot * 12 + si * 6 + wi2, p, Yb, side * 1.1, 1.17, (a + b) / 2, 0.06, 1.9, b - a);
+        }
+        carSet(carInWallIM, slot * 12 + si * 6 + 5, p, Yb, side * 1.1, 2.26, 0, 0.06, 0.42, CAR_LEN - 0.3);
+        for (var k = 0; k < 4; k++) {
+          var slide = (k % 2 === 0 ? -1 : 1) * open * 0.44;
+          carSet(carInDoorIM, slot * 8 + si * 4 + k, p, Yb, side * 1.04, 1.11, DOOR_Z[k] + slide, 0.06, 1.78, 0.64);
+          carSet(carInDoorWinIM, slot * 8 + si * 4 + k, p, Yb, side * 1.005, 1.42, DOOR_Z[k] + slide, 0.03, 0.55, 0.46);
+        }
+        for (var r = 0; r < 3; r++) {
+          var rz = r === 0 ? 1.9 : (r === 1 ? 0 : -1.9);
+          var idx = slot * 6 + r * 2 + si;
+          carSet(carSeatIM, idx, p, Yb, side * 0.82, 0.52, rz, 0.42, 0.11, 0.52);
+          carSet(carSeatBackIM, idx, p, Yb, side * 1.04, 0.86, rz, 0.07, 0.52, 0.52);
+          var stX = (r * 2 + si) % 2 === 0 ? -0.42 : 0.42;
+          carSet(carStrapIM, slot * 6 + r * 2 + si, p, Yb, stX, 1.94, rz, 0.04, 0.28, 0.05);
+        }
+      }
+      for (var pi3 = 0; pi3 < 4; pi3++) {
+        var px2 = (pi3 % 2 === 0 ? -0.52 : 0.52), pz2 = (pi3 < 2 ? -1.96 : 1.96);
+        carSet(carPoleIM, slot * 4 + pi3, p, Yb, px2, 1.18, pz2, 1, 1.86, 1);
+      }
+    }
+    [carInFloorIM, carInCeilIM, carLightIM, carInWallIM, carInDoorIM, carInDoorWinIM, carSeatIM, carSeatBackIM, carPoleIM, carRailIM, carStrapIM].forEach(function (im) { im.instanceMatrix.needsUpdate = true; });
   }
   function placeCars() {
-    var dm = new T.Object3D();
-    var N = (CARS - 1) / 2;
+    var pp = null;
+    try { if (typeof player !== 'undefined' && player && player.pos) pp = player.pos; } catch (e) {}
+    var rd = player && player.mtrRide ? player.mtrRide : null;
     for (var ti = 0; ti < trains.length; ti++) {
       var tr = trains[ti], line = tr.line, L = line.L;
       var hidden = tr.state === 'wrap';
@@ -4661,29 +4904,45 @@ var METRO = (function () {
         if (hidden) {
           for (var m = 0; m < 4; m++) {
             var im = [carBodyIM, carRoofIM, carWinIM, carStripeIM][m];
-            dm.position.set(0, -1000, 0); dm.rotation.set(0, 0, 0); dm.scale.set(1, 1, 1); dm.updateMatrix(); im.setMatrixAt(idx, dm.matrix);
+            carDummy.position.set(0, -1000, 0); carDummy.rotation.set(0, 0, 0); carDummy.scale.set(1, 1, 1); carDummy.updateMatrix(); im.setMatrixAt(idx, carDummy.matrix);
           }
           continue;
         }
-        var cs = tr.pos + (j - N) * CAR_SPACING;
-        if (line.ring) { cs = ((cs % L) + L) % L; } else { cs = clamp(cs, 0.01, L - 0.01); }
-        var p = linePointAt(line, cs);
-        dm.position.set(p.x, line.Y + 0.06, p.z); dm.rotation.set(0, p.yaw, 0); dm.scale.set(1, 1, 1); dm.updateMatrix();
-        carBodyIM.setMatrixAt(idx, dm.matrix); carRoofIM.setMatrixAt(idx, dm.matrix);
-        carWinIM.setMatrixAt(idx, dm.matrix); carStripeIM.setMatrixAt(idx, dm.matrix);
+        var p = carPose(tr, j);
+        carDummy.position.set(p.x, line.Y + 0.06, p.z); carDummy.rotation.set(0, p.yaw, 0); carDummy.scale.set(1, 1, 1); carDummy.updateMatrix();
+        carBodyIM.setMatrixAt(idx, carDummy.matrix); carRoofIM.setMatrixAt(idx, carDummy.matrix);
+        carWinIM.setMatrixAt(idx, carDummy.matrix); carStripeIM.setMatrixAt(idx, carDummy.matrix);
       }
+      // interior near player only (for performance)
+      var near = true;
+      if (!hidden && !(rd && rd.tr === tr) && pp) {
+        var hp = linePointAt(line, tr.pos);
+        near = Math.hypot(pp.x - hp.x, pp.z - hp.z) < 130;
+      }
+      if (near !== tr._intVis) { updateInteriorTrain(tr, near); tr._intVis = near; }
+      else if (near) updateInteriorTrain(tr, true);
     }
     carBodyIM.instanceMatrix.needsUpdate = true; carRoofIM.instanceMatrix.needsUpdate = true;
     carWinIM.instanceMatrix.needsUpdate = true; carStripeIM.instanceMatrix.needsUpdate = true;
   }
+
   function announceAt(tr) {
     try {
       var st = tr.line.stations[tr.stIdx];
       if (!st) return;
+      var rider = !!(player && player.mtrRide && player.mtrRide.tr === tr);
+      if (rider) {
+        if (tGlobal - lastAnnounce < 2.2) return;
+        lastAnnounce = tGlobal;
+        var msg = '🚇 M' + tr.line.id + ' ' + tr.line.name + ' 到达：' + st.name + ' · 车门开启请当心';
+        if (destination && destination.id === st.id) msg = '● 目标站到了 · ' + st.name + ' · 请起身在车门边按 E 下车';
+        if (typeof toast === 'function') toast(msg, 2000);
+        return;
+      }
       if (tGlobal - lastAnnounce < 12) return;
-      var px = player.inCar ? player.inCar.x : player.pos.x;
-      var pz = player.inCar ? player.inCar.z : player.pos.z;
-      if (Math.hypot(px - st.bx, pz - st.bz) > 26) return;
+      var px = player ? (player.inCar ? player.inCar.x : player.pos.x) : st.bx + 999;
+      var pz = player ? (player.inCar ? player.inCar.z : player.pos.z) : st.bz + 999;
+      if (Math.hypot(px - st.bx, pz - st.bz) > 30) return;
       lastAnnounce = tGlobal;
       if (typeof toast === 'function') toast('🚇 M' + tr.line.id + ' ' + tr.line.name + ' 进站：' + st.name + ' · 车门开启请当心', 1600);
     } catch (e) {}
@@ -4734,6 +4993,59 @@ var METRO = (function () {
     }
     carDoorIM.instanceMatrix.needsUpdate = true; carHoleIM.instanceMatrix.needsUpdate = true;
   }
+
+  function buildEscalatorIM() {
+    var totalSlots = stations.length * 2 * ESC_STEPS_MAX;
+    var g = new T.BoxGeometry(ESC_STEP_LEN - 0.05, 0.08, 0.84);
+    escIM = mkIM(g, mats.esc, totalSlots); escIM.name = 'metro-escalator-steps';
+    escIM.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    var d = new T.Object3D();
+    for (var i = 0; i < totalSlots; i++) {
+      d.position.set(0, -2000, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); escIM.setMatrixAt(i, d.matrix);
+    }
+    escIM.instanceMatrix.needsUpdate = true;
+    updateEscalators(0, true);
+  }
+  function updateEscalators(t, force) {
+    if (!escIM) return;
+    var px = 0, pz = 0, haveP = false;
+    try { if (typeof player !== 'undefined' && player && player.pos) { px = player.pos.x; pz = player.pos.z; haveP = true; } } catch (e) {}
+    var d = new T.Object3D();
+    var changed = false;
+    for (var si = 0; si < stations.length; si++) {
+      var st = stations[si];
+      if (!force && haveP && Math.hypot(st.x - px, st.z - pz) > 95) continue;
+      var run = st.escRun, stepDx = ESC_STEP_LEN * 0.92;
+      var N = Math.min(ESC_STEPS_MAX, Math.ceil(run / stepDx) + 2);
+      var base = st.id * 2 * ESC_STEPS_MAX;
+      var rise = st.platTop - HALL_TOP;
+      for (var lane = 0; lane < 2; lane++) {
+        var zz = lane === 0 ? -ESC_Z : ESC_Z;
+        var dir = lane === 0 ? -1 : 0; // up lane moves toward smaller lx
+        var phase = ((t * ESC_SPEED / stepDx) % N + N) % N;
+        for (var k = 0; k < ESC_STEPS_MAX; k++) {
+          var idx = base + lane * ESC_STEPS_MAX + k;
+          if (k >= N) { if (force) { d.position.set(0, -2000, 0); d.updateMatrix(); escIM.setMatrixAt(idx, d.matrix); } continue; }
+          var pos = (k + phase) % N;
+          var lx;
+          if (lane === 0) lx = st.escBotX - pos * stepDx;
+          else lx = ESC_TOP_X + pos * stepDx;
+          if (lx < ESC_TOP_X - 0.02 || lx > st.escBotX + 0.02) {
+            d.position.set(0, -2000, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); escIM.setMatrixAt(idx, d.matrix);
+          } else {
+            var tc = clamp((st.escBotX - lx) / run, 0, 1);
+            var sup = HALL_TOP + rise * tc;
+            var w = stWorld(st, lx, zz);
+            d.position.set(w.x, sup - 0.012, w.z); d.rotation.set(0, st.yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+            escIM.setMatrixAt(idx, d.matrix);
+          }
+          changed = true;
+        }
+      }
+    }
+    if (changed || force) escIM.instanceMatrix.needsUpdate = true;
+  }
+
   function buildPassengers() {
     passengers = [];
     var list = [];
@@ -4798,6 +5110,7 @@ var METRO = (function () {
       tr.dwell -= dt; tr.v = 0;
       if (tr.dwell <= 0) {
         if (!line.ring && tr.stIdx === n - 1) {
+          if (riding && riding.tr === tr) exitTrain(true, false);
           tr.state = 'wrap'; tr.wrapT = WRAP_TIME; tr.v = 0; return;
         }
         tr.state = 'move'; tr.v = 0;
@@ -4836,6 +5149,279 @@ var METRO = (function () {
       }
     }
   }
+
+  // ---------- walkable station / escalator / riding ----------
+  function laneOf(lz) {
+    if (lz >= -1.08 && lz <= -0.12) return 0;
+    if (lz >= 0.12 && lz <= 1.08) return 1;
+    return -1;
+  }
+  function dwellOpen(tr) {
+    if (tr.state !== 'dwell') return 0;
+    var hold = tr.dwellHold || DWELL;
+    return clamp(Math.min((hold - tr.dwell) / 0.8, tr.dwell / 0.8), 0, 1);
+  }
+  function nearStationInfo(px, pz, maxD) {
+    maxD = maxD || 36;
+    var best = null, bd = 1e9, fb = null, fbd = 1e9;
+    for (var i = 0; i < stations.length; i++) {
+      var st = stations[i], dx = st.x - px, dz = st.z - pz, d = Math.hypot(dx, dz);
+      if (d > 62) continue;
+      var q = stLocal(st, px, pz);
+      // station walkable footprint: hall + escalator + platform strip
+      if (q.lx >= 2.0 && q.lx <= st.hallOutX + 0.55 && Math.abs(q.lz) <= PLAT_LEN / 2 + 0.6) {
+        if (d < bd) { bd = d; best = { st: st, lx: q.lx, lz: q.lz }; }
+      }
+      if (d < maxD && d < fbd) { fbd = d; fb = { st: st, lx: q.lx, lz: q.lz }; }
+    }
+    return best || fb;
+  }
+  function floorAt(px, pz, curY) {
+    var info = nearStationInfo(px, pz, 44);
+    if (!info) return 0.1;
+    var st = info.st, lx = info.lx, lz = info.lz;
+    // platform
+    if (lx >= 1.7 && lx <= 4.62 && Math.abs(lz) <= PLAT_LEN / 2 + 0.2 && curY > st.Y - 1.6) return st.platTop;
+    // landing behind platform
+    if (lx > 4.62 && lx <= ESC_TOP_X + 0.12 && Math.abs(lz) <= 1.5 && curY > st.Y - 1.6) return st.platTop;
+    // escalator lanes
+    if (lx >= ESC_TOP_X - 0.05 && lx <= st.escBotX + 0.03 && laneOf(lz) >= 0) {
+      var run = st.escRun, tc = clamp((st.escBotX - lx) / run, 0, 1);
+      var sup = HALL_TOP + (st.platTop - HALL_TOP) * tc;
+      if (Math.abs(curY - sup) < 0.5) return sup;
+    }
+    // hall
+    if (lx >= st.escBotX - 0.03 && lx <= st.hallOutX + 0.02 && Math.abs(lz) <= HALL_HZ && curY < 2.6) return HALL_TOP;
+    // top landing lx<=ESC_TOP_X? included above if high
+    if (lx >= 4.55 && lx <= ESC_TOP_X + 0.12 && Math.abs(lz) <= 1.5 && curY > st.Y - 1.6) return st.platTop;
+    return 0.1;
+  }
+  function constrainMove(prevX, prevZ, dt) {
+    if (!player || player.mtrRide) return;
+    var info = nearStationInfo(player.pos.x, player.pos.z, 44);
+    if (!info) return;
+    var st = info.st, lx = info.lx, lz = info.lz;
+    var prev = stLocal(st, prevX, prevZ), plx = prev.lx, plz = prev.lz;
+    var run = st.escRun, escBotX = st.escBotX, hallOutX = st.hallOutX, gateX = st.gateX;
+    if (run <= 0.1) return;
+    function write() { var w = stWorld(st, lx, lz); player.pos.x = w.x; player.pos.z = w.z; }
+    var high = player.pos.y > st.Y - 1.6;
+    // 1) escalator lanes (auto carry)
+    if (lx >= ESC_TOP_X - 0.05 && lx <= escBotX + 0.03) {
+      var ln = laneOf(lz);
+      if (ln >= 0) {
+        var tc = clamp((escBotX - lx) / run, 0, 1);
+        var sup = HALL_TOP + (st.platTop - HALL_TOP) * tc;
+        var prevLane = laneOf(plz);
+        var fromHall = plx > escBotX - 0.08;
+        var fromTop = plx < ESC_TOP_X + 0.08 && player.pos.y > st.Y - 1.6;
+        if ((prevLane >= 0 || fromHall || fromTop) && player.pos.y > sup - 0.75 && player.pos.y < sup + 0.85) {
+          var center = ln === 0 ? -ESC_Z : ESC_Z;
+          lz = center + clamp(lz - center, -ESC_LANE_HALF, ESC_LANE_HALF);
+          lx += (ln === 0 ? -1 : 1) * ESC_SPEED * dt;
+          lx = clamp(lx, ESC_TOP_X, escBotX);
+          write();
+          player.pos.y = sup; player.vy = 0; player.onGround = true;
+          return;
+        }
+      }
+    }
+    // 2) elevated platform / landing
+    if (high && lx <= escBotX + 0.05) {
+      var halfZ = PLAT_LEN / 2 - 0.55;
+      lz = clamp(lz, -halfZ, halfZ);
+      if (lx > ESC_TOP_X + 0.06 && lx <= escBotX + 0.05) {
+        // over escalator non-lane (or not carried): back onto landing edge
+        lx = ESC_TOP_X + 0.05; lz = clamp(lz, -1.32, 1.32);
+      } else if (lx > 4.5) {
+        // back wall of platform, gap |lz|<=1.28
+        if (Math.abs(lz) > 1.28) lx = 4.5;
+        else if (lx > ESC_TOP_X + 0.05) lx = ESC_TOP_X + 0.05;
+      } else {
+        if (lx < 2.12) lx = 2.12;
+      }
+      write(); return;
+    }
+    // 3) street-side / hall (low)
+    if (lx > escBotX + 0.02) {
+      var prevInsideX = plx > escBotX + 0.02 && plx < hallOutX - 0.02;
+      var prevInside = prevInsideX && Math.abs(plz) < HALL_HZ;
+      var inHall = lx < hallOutX - 0.02 && Math.abs(lz) < HALL_HZ;
+      if (inHall) {
+        var blockedSide = false;
+        if (plx >= hallOutX - 0.02) {
+          if (Math.abs(lz) > DOOR_HALF - 0.08) { lx = hallOutX + 0.25; blockedSide = true; }
+        } else if (Math.abs(plz) >= HALL_HZ) {
+          lz = (plz > 0 ? 1 : -1) * (HALL_HZ + 0.25); blockedSide = true;
+        }
+        if (!blockedSide) {
+          lz = clamp(lz, -(HALL_HZ - 0.18), HALL_HZ - 0.18);
+          if (plx > gateX + 0.02 && lx < gateX + 0.02) {
+            if (ticketStation !== st.id) lx = gateX + 0.26;
+          }
+          if (lx <= escBotX + 0.02 && laneOf(lz) < 0) lx = escBotX + 0.14;
+          write(); return;
+        }
+      }
+      // leaving hall through side wall is blocked; outside beside hall is free
+      if (prevInside && lx > escBotX + 0.02 && lx < hallOutX - 0.02 && Math.abs(lz) >= HALL_HZ - 0.02) {
+        lz = (lz > 0 ? 1 : -1) * (HALL_HZ - 0.18);
+        write(); return;
+      }
+      if (lx >= hallOutX - 0.02) {
+        if (prevInside) {
+          var insideZ = Math.abs(plz) <= DOOR_HALF - 0.08, outZ = Math.abs(lz) <= DOOR_HALF - 0.08;
+          if (!insideZ && !outZ) { lx = hallOutX - 0.15; write(); return; }
+        } else if (lx < hallOutX) {
+          if (Math.abs(lz) > DOOR_HALF - 0.08) { lx = hallOutX + 0.2; write(); return; }
+        }
+        if (lx > hallOutX + 0.08 && ticketStation !== null) ticketStation = null;
+        write(); return;
+      }
+      // otherwise free (beside hall / outside)
+    }
+    // under-platform / street level: free
+  }
+  function findBoardTarget(st, info) {
+    if (!info) return null;
+    if (info.lx > 2.95 || info.lx < 2.0) return null;
+    if (Math.abs(info.lz) > PLAT_LEN / 2) return null;
+    if (player.pos.y < st.Y - 0.6) return null;
+    var N = (CARS - 1) / 2, best = null, bd = 0.62;
+    for (var ti = 0; ti < trains.length; ti++) {
+      var tr = trains[ti];
+      if (tr.line !== st.line || tr.state !== 'dwell' || tr.stIdx !== st.li) continue;
+      if (dwellOpen(tr) < 0.5) continue;
+      for (var j = 0; j < CARS; j++) {
+        var cz = (j - N) * CAR_SPACING;
+        for (var k = 0; k < 4; k++) {
+          var ddoor = Math.abs(info.lz - (cz + DOOR_Z[k]));
+          if (ddoor < bd) { bd = ddoor; best = { tr: tr, carIdx: j, k: k, doorZ: cz + DOOR_Z[k], open: dwellOpen(tr), st: st }; }
+        }
+      }
+    }
+    return best;
+  }
+  function boardTrain(bp) {
+    if (!bp || riding) return false;
+    riding = { tr: bp.tr, carIdx: bp.carIdx, lx: 0.28, lz: DOOR_Z[bp.k], seat: -1 };
+    player.mtrRide = riding;
+    player.vx = player.vz = player.vy = 0; player.onGround = true;
+    player.camEye = 1.45;
+    positionRider();
+    if (typeof toast === 'function') toast('已上车 · M' + bp.tr.line.id + ' ' + bp.tr.line.name + ' · 列车启动请扶好', 1700);
+    return true;
+  }
+  function positionRider() {
+    if (!riding) return;
+    var tr = riding.tr;
+    var pose = carPose(tr, riding.carIdx);
+    var w = carLocalToWorld(pose, riding.lx, riding.lz);
+    var yb = tr.line.Y + 0.06 + 0.22 + (riding.seat >= 0 ? -0.02 : 0);
+    player.pos.set(w.x, yb, w.z);
+    player.vx = player.vz = player.vy = 0; player.onGround = true;
+    player.yaw = pose.yaw;
+    player.camEye = riding.seat >= 0 ? 0.98 : 1.45;
+  }
+  var SEAT_SLOTS = [
+    { x: -0.82, z: 1.9 }, { x: -0.82, z: 0 }, { x: -0.82, z: -1.9 },
+    { x: 0.82, z: 1.9 }, { x: 0.82, z: 0 }, { x: 0.82, z: -1.9 }
+  ];
+  function nearestSeat(rd) {
+    var best = -1, bd = 0.62;
+    for (var i = 0; i < SEAT_SLOTS.length; i++) {
+      var s = SEAT_SLOTS[i], d = Math.hypot(rd.lx - s.x, rd.lz - s.z);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function nearestDoorZ(lz) {
+    var best = 0, bd = 99;
+    for (var k = 0; k < 4; k++) {
+      var d = Math.abs(lz - DOOR_Z[k]);
+      if (d < bd) { bd = d; best = DOOR_Z[k]; }
+    }
+    return { z: best, d: bd };
+  }
+  function exitTrain(force, silent) {
+    if (!riding) return;
+    var tr = riding.tr, st = tr.line.stations[tr.stIdx] || tr.line.stations[0];
+    var N = (CARS - 1) / 2;
+    var lz = (riding.carIdx - N) * CAR_SPACING + riding.lz;
+    lz = clamp(lz, -PLAT_LEN / 2 + 1.0, PLAT_LEN / 2 - 1.0);
+    var lx = 2.62;
+    var w = stWorld(st, lx, lz);
+    var oldRide = riding;
+    riding = null; player.mtrRide = null;
+    if (player) {
+      player.pos.set(w.x, st.platTop, w.z);
+      player.vx = player.vz = player.vy = 0; player.onGround = true;
+      player.camEye = 1.45;
+    }
+    if (!silent && typeof toast === 'function') toast('已下车 · ' + st.name, 1700);
+  }
+  function clearRide() {
+    riding = null;
+    if (player) { player.mtrRide = null; player.camEye = 1.45; }
+  }
+  function riderPrompt() {
+    if (!riding) return '';
+    var tr = riding.tr, st = tr.line.stations[tr.stIdx];
+    var verb = (typeof isTouch !== 'function' || !isTouch()) ? '按 E' : '按「主按钮」';
+    var stn = st ? st.name : '下一站';
+    if (tr.state === 'dwell' && dwellOpen(tr) > 0.45) {
+      if (riding.seat >= 0) return verb + ' 起身';
+      var dz = nearestDoorZ(riding.lz);
+      if (dz.d < 0.62 && Math.abs(riding.lx) < 0.8) return verb + ' 下车 · ' + stn;
+      var seat = nearestSeat(riding);
+      if (seat >= 0) return verb + ' 坐下';
+      return verb + ' 下车 · ' + stn + '（车门已开）';
+    }
+    if (riding.seat < 0) {
+      var seat2 = nearestSeat(riding);
+      if (seat2 >= 0) return verb + ' 坐下';
+    }
+    var next = st ? ('下一站 ' + stn) : '';
+    return '乘车中 · M' + tr.line.id + ' ' + tr.line.name + ' · ' + next;
+  }
+  function riderInteract() {
+    if (!riding) return false;
+    var tr = riding.tr, st = tr.line.stations[tr.stIdx];
+    var open = tr.state === 'dwell' && dwellOpen(tr) > 0.45;
+    if (riding.seat >= 0) {
+      riding.seat = -1; riding.lx = 0.28; riding.lz = clamp(riding.lz, -1.2, 1.2);
+      player.camEye = 1.45; positionRider();
+      if (typeof toast === 'function') toast('已起身', 1000);
+      return true;
+    }
+    if (open) {
+      var dz = nearestDoorZ(riding.lz);
+      if (dz.d < 0.62 && Math.abs(riding.lx) < 0.8) {
+        exitTrain(false, false); return true;
+      }
+    }
+    var seat = nearestSeat(riding);
+    if (seat >= 0) {
+      var s = SEAT_SLOTS[seat];
+      riding.seat = seat; riding.lx = s.x; riding.lz = s.z;
+      player.camEye = 0.98; positionRider();
+      if (typeof toast === 'function') toast('已坐下 · 到站请起身按 E 下车', 1500);
+      return true;
+    }
+    return false;
+  }
+  function updateRider(dt) {
+    if (!riding) return;
+    if (player && riding.tr) {
+      // if train wrapped at terminal while player aboard -> drop off at end station
+      if (riding.tr.state === 'wrap') {
+        exitTrain(true, false);
+      } else {
+        positionRider();
+      }
+    }
+  }
+  function resetRide() { clearRide(); ticketStation = null; destination = null; }
 
   // ---------- UI ----------
   var ui = {};
@@ -4979,16 +5565,20 @@ var METRO = (function () {
       var inter = line.stations.filter(function (s) { return s.interchange; }).length;
       ui.info.textContent = (line.ring ? '环线' : '横贯线') + ' · ' + line.stations.length + ' 站 · ' + (line.L / 1000).toFixed(2) + ' km · 换乘站 ' + inter + ' 座 · 最高 ' + Math.round(VMAX * 3.6) + ' km/h';
     }
-    if (ui.detail) ui.detail.textContent = '列车 ' + line.trains.length + ' 列 · 行车间隔约 ' + Math.round(line.L / (VMAX * line.trains.length)) + ' 秒 · 每站停靠 ' + DWELL + ' 秒 · 6 节编组 · 每侧 4 门 · 站台 30 m';
+    if (ui.detail) ui.detail.textContent = '列车 ' + line.trains.length + ' 列 · 行车间隔约 ' + Math.round(line.L / (VMAX * line.trains.length)) + ' 秒 · 每站停靠 ' + DWELL + ' 秒 · 6 节编组 · 每侧 4 门 · 站厅+扶梯+站台可步行';
     renderLineList(); renderStops(); renderTravel();
   }
   function renderTravel() {
     if (!ui.travel) return;
-    var nb = nearestBooth(6.5);
-    var fromName = nb ? nb.st.name : '（不在站内）';
-    if (ui.from) ui.from.innerHTML = '出发站：<b>' + fromName + '</b> · 单程 <b>$' + FARE + '</b> · 余额 <b>$' + Math.floor(player.money) + '</b>';
+    var info = nearStationInfo(player.pos.x, player.pos.z, 30);
+    var inHall = info && info.lx >= info.st.escBotX - 0.2 && info.lx <= info.st.hallOutX + 0.3 && Math.abs(info.lz) <= HALL_HZ + 0.3;
+    var fromName = inHall ? info.st.name : '（不在站内 · 走到街面站厅）';
+    var tk = ticketStation != null ? stationById[ticketStation] : null;
+    if (ui.from) {
+      ui.from.innerHTML = '出发站：<b>' + fromName + '</b> · 单程 <b>$' + FARE + '</b> · 余额 <b>$' + Math.floor(player.money) + '</b>' +
+        (tk ? ' · 已购票：<b>' + tk.name + '</b>' : ' · <b>未购票</b>');
+    }
     var st = selected;
-    var same = !!(st && nb && st.id === nb.st.id);
     if (ui.target) {
       if (!st) ui.target.innerHTML = '目标站：<b>请在列表或地图上选择</b>';
       else {
@@ -4997,29 +5587,20 @@ var METRO = (function () {
         ui.target.innerHTML = '目标站：<b>' + st.name + '</b>（M' + st.line.id + ' ' + st.line.name + inter + '）<br><span>下一班预计 ' + fmtEta(eta) + ' 到达</span>';
       }
     }
-    ui.travel.disabled = !st || same || player.money < FARE;
+    var sameDest = !!(st && destination && st.id === destination.id);
+    ui.travel.disabled = !st || sameDest;
     if (!st) ui.travel.textContent = '请选择目标站';
-    else if (same) ui.travel.textContent = '你已在该站';
-    else if (player.money < FARE) ui.travel.textContent = '余额不足（需 $' + FARE + '）';
-    else ui.travel.textContent = '乘地铁前往 ' + st.name + ' · $' + FARE;
+    else if (sameDest) ui.travel.textContent = '已设为目标站 · 请到闸机购票进站';
+    else ui.travel.textContent = '设为目标站：' + st.name;
   }
   function travel(st) {
     if (st == null) return false;
     if (typeof st !== 'object') st = stationById[st] || stations[st] || null;
     if (!st) return false;
-    if (state !== 'playing' || player.inCar) return false;
-    var nb = nearestBooth(8);
-    if (!nb) { toast('请先到地铁站入口再乘车', 1600); return false; }
-    if (nb.st.id === st.id) { toast('你已经在这个站了', 1400); return false; }
-    if (player.money < FARE) { toast('余额不足 · 地铁单程 $' + FARE, 1600); renderTravel(); return false; }
-    player.money -= FARE;
-    var px = st.bx - st.sx * 1.9, pz = st.bz - st.sz * 1.9;
-    player.pos.set(px, GROUND_Y, pz);
-    player.vx = player.vz = player.vy = 0;
-    player.invulnT = Math.max(player.invulnT || 0, 2.5);
+    if (state !== 'playing' || player.inCar || player.mtrRide) return false;
+    destination = st;
     closePanel();
-    toast('地铁到达 · ' + st.name + '（已扣 $' + FARE + '）', 2200);
-    if (typeof updateHud === 'function') updateHud();
+    toast('目标站：' + st.name + ' · 请到街面站厅购票进闸、乘扶梯上站台候车', 2600);
     return true;
   }
   function nearestBooth(maxD) {
@@ -5033,18 +5614,59 @@ var METRO = (function () {
   }
   function promptText() {
     if (state !== 'playing' || player.inCar || panelOpen) return '';
-    var nb = nearestBooth(3.4);
-    if (!nb) return '';
-    var touch = typeof isTouch === 'function' && isTouch();
-    return (touch ? '按「主按钮」' : '按 E') + ' 进入地铁站 · ' + nb.st.name + '（M' + nb.st.line.id + '）';
+    var verb = (typeof isTouch === 'function' && isTouch()) ? '按「主按钮」' : '按 E';
+    if (player.mtrRide) return riderPrompt();
+    var info = nearStationInfo(player.pos.x, player.pos.z, 34);
+    if (!info) return '';
+    var st = info.st, lx = info.lx, lz = info.lz;
+    // gate zone (outer side of gates)
+    var gateX = st.gateX;
+    if (player.pos.y < 2.0 && Math.abs(lz) <= 2.35 && lx > gateX - 0.05 && lx < gateX + 1.45) {
+      if (ticketStation !== st.id) {
+        if (player.money >= FARE) return verb + ' 购票进闸 · $' + FARE + '（余额 $' + Math.floor(player.money) + '）';
+        return '余额不足 · 进站需要 $' + FARE + '（余额 $' + Math.floor(player.money) + '）';
+      }
+    }
+    // platform doors / boarding
+    if (player.pos.y > st.Y - 0.8) {
+      var bp = findBoardTarget(st, info);
+      if (bp) return verb + ' 上车 · M' + bp.tr.line.id + ' ' + bp.tr.line.name + '（车门已开）';
+      if (lx >= 1.9 && lx <= 4.7 && Math.abs(lz) <= PLAT_LEN / 2) {
+        return '候车中 · M' + st.line.id + ' ' + st.line.name + ' · 下一班 ' + fmtEta(etaForStation(st)) + ' · 请站在屏蔽门前等车';
+      }
+    }
+    // hall / map panel
+    if (lx >= st.escBotX - 0.2 && lx <= st.hallOutX + 0.35 && Math.abs(lz) <= HALL_HZ + 0.3) {
+      return verb + ' 查看地铁线路图 · ' + st.name;
+    }
+    return '';
   }
   function handleInteract() {
     if (panelOpen) return true;
     if (state !== 'playing' || player.inCar) return false;
-    var nb = nearestBooth(3.4);
-    if (!nb) return false;
-    openPanel(nb.i);
-    return true;
+    if (player.mtrRide) { riderInteract(); return true; }
+    var info = nearStationInfo(player.pos.x, player.pos.z, 34);
+    if (!info) return false;
+    var st = info.st, lx = info.lx, lz = info.lz, gateX = st.gateX;
+    // pay at gates
+    if (player.pos.y < 2.0 && Math.abs(lz) <= 2.35 && lx > gateX - 0.05 && lx < gateX + 1.45 && ticketStation !== st.id) {
+      if (player.money < FARE) { if (typeof toast === 'function') toast('余额不足 · 地铁单程 $' + FARE, 1600); return true; }
+      player.money -= FARE; ticketStation = st.id;
+      if (typeof updateHud === 'function') updateHud();
+      if (typeof toast === 'function') toast('购票成功 · -$' + FARE + ' · 请通过闸机乘扶梯上站台', 2000);
+      return true;
+    }
+    // board
+    if (player.pos.y > st.Y - 0.8) {
+      var bp = findBoardTarget(st, info);
+      if (bp) return boardTrain(bp);
+    }
+    // open panel in hall
+    if (lx >= st.escBotX - 0.2 && lx <= st.hallOutX + 0.35 && Math.abs(lz) <= HALL_HZ + 0.3) {
+      openPanel(st.lineIdx);
+      return true;
+    }
+    return false;
   }
 
   // ---------- map rendering ----------
@@ -5217,6 +5839,7 @@ var METRO = (function () {
     finalizeBuckets();
     buildLabels();
     buildTrains();
+    buildEscalatorIM();
     placeCars();
     placeDoors();
     buildPassengers();
@@ -5228,9 +5851,11 @@ var METRO = (function () {
     if (!inited) return;
     tGlobal += dt;
     for (var i = 0; i < trains.length; i++) updateTrain(trains[i], dt);
+    if (state === 'playing') updateRider(dt);
     placeCars();
     placeDoors();
     placePassengers(tGlobal);
+    updateEscalators(tGlobal, false);
     if (panelOpen) {
       liveT += dt;
       if (liveT > 0.4) { liveT = 0; renderTravel(); }
@@ -5247,14 +5872,16 @@ var METRO = (function () {
     zoomFit: function () { view.k = 1; view.ox = 0; view.oy = 0; drawMap(); },
     get selected() { return selected; }, get selectedLine() { return selectedLine; },
     get panelOpen() { return panelOpen; }, get view() { return view; }, get trainS() { return trains[0] ? trains[0].pos : 0; },
-    FARE: FARE, linesCount: LINE_DEFS.length, stationCount: stations.length
+    floorAt: floorAt, constrainMove: constrainMove, resetRide: resetRide, exitTrain: exitTrain,
+    nearStationInfo: nearStationInfo, get ticketStation() { return ticketStation; },
+    get riding() { return riding; }, get destination() { return destination; },
+    get escalatorMesh() { return escIM; },
+    FARE: FARE, linesCount: LINE_DEFS.length, get stationCount() { return stations.length; }
   };
   return api;
 })();
 METRO.init();
-METRO.init();
-METRO.init();
-METRO.init();
+
 
 
 /* ============================================================================
@@ -7749,7 +8376,9 @@ function updateDriving(dt) {
 
 /* ---------------- 玩家步行 / 摄像机 ---------------- */
 function updatePlayerOnFoot(dt) {
+  if (player.mtrRide) return;
   var speedBase = (input.aiming ? 3.1 : (input.sprint ? 8.2 : 5.2)) * HEROES[heroIdx].speedMul;
+  var mtrPrevX = player.pos.x, mtrPrevZ = player.pos.z;
   var fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
   var rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
   var mx = input.moveX, my = input.moveY;
@@ -7769,11 +8398,10 @@ function updatePlayerOnFoot(dt) {
   player.pos.x += player.vx * dt;
   player.pos.z += player.vz * dt;
   player.pos.y += player.vy * dt;
-  if (player.pos.y <= GROUND_Y) { player.pos.y = GROUND_Y; player.vy = 0; player.onGround = true; }
   var ires = (typeof INTERIORS !== 'undefined' && INTERIORS.isInside()) ? INTERIORS.resolve(player.pos.x, player.pos.z, 0.45) : null;
   var res = ires || resolveCircle(player.pos.x, player.pos.z, 0.45);
   player.pos.x = res.x; player.pos.z = res.z;
-  if (!ires) {
+  if (!ires && player.pos.y < 3.0) {
     for (var ci3 = 0; ci3 < cars.length; ci3++) {
       var oc3 = cars[ci3];
       if (oc3.mode === 'player') continue;
@@ -7785,6 +8413,11 @@ function updatePlayerOnFoot(dt) {
       }
     }
   }
+  if (typeof METRO !== 'undefined') {
+    METRO.constrainMove(mtrPrevX, mtrPrevZ, dt);
+    var mtrFloor = METRO.floorAt(player.pos.x, player.pos.z, player.pos.y + 0.6);
+    if (player.pos.y <= mtrFloor) { player.pos.y = mtrFloor; player.vy = 0; player.onGround = true; }
+  } else if (player.pos.y <= GROUND_Y) { player.pos.y = GROUND_Y; player.vy = 0; player.onGround = true; }
   if (moving) {
     player.yaw = angLerp(player.yaw, Math.atan2(wx, wz), 1 - Math.exp(-14 * dt));
   } else if (input.aiming || input.firing) {
@@ -7799,7 +8432,7 @@ function updatePlayerOnFoot(dt) {
 function updateCamera(dt, menuMode) {
   if (menuMode) return;
   var target = tv1;
-  var fp = viewMode === 2, far = viewMode === 1;
+  var fp = viewMode === 2 || !!player.mtrRide, far = viewMode === 1;
   var direct = false, lx = 0, ly = 0, lz = 0;
   if (player.inCar) {
     var c = player.inCar;
@@ -7829,9 +8462,10 @@ function updateCamera(dt, menuMode) {
       direct = true;
     }
   } else {
-    target.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
+    var camEyeY = player.camEye || 1.45;
+    target.set(player.pos.x, player.pos.y + camEyeY, player.pos.z);
     if (fp) {
-      var eyeY = player.pos.y + 1.62;
+      var eyeY = player.pos.y + camEyeY + 0.17;
       var kk2 = 1 - Math.exp(-26 * dt);
       camera.position.x = lerp(camera.position.x, target.x, kk2);
       camera.position.y = lerp(camera.position.y, eyeY, kk2);
@@ -7844,7 +8478,7 @@ function updateCamera(dt, menuMode) {
     }
   }
   if (!player.inCar) { for (var ci2 = 0; ci2 < cars.length; ci2++) if (cars[ci2].driverView) cars[ci2].driverView = false; }
-  playerObj.group.visible = !fp && !player.inCar;
+  playerObj.group.visible = !fp && !player.inCar && !player.mtrRide;
   if (!direct) {
     var dist = player.inCar ? (far ? 13.8 : 9.4) : (far ? 11.8 : (input.aiming ? 3.7 : 6.6));
     var cp = Math.cos(camPitch);
@@ -7887,7 +8521,7 @@ function updateCamera(dt, menuMode) {
   }
 }
 function updateFpView(dt) {
-  var show = viewMode === 2 && !player.inCar && state === 'playing';
+  var show = viewMode === 2 && !player.inCar && !player.mtrRide && state === 'playing';
   fpView.visible = show;
   if (!show) { fpView.userData.muzzle.visible = false; return; }
   var moving = !!(Math.abs(input.moveX) + Math.abs(input.moveY) > 0.05);
@@ -8184,6 +8818,7 @@ function startGame() {
   initAudio();
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('menu').classList.remove('show');
+  if (typeof METRO !== 'undefined' && player.mtrRide) METRO.resetRide();
   state = 'playing';
   sessionStarted = true;
   resetInputs();
@@ -8276,6 +8911,8 @@ function loadGame() {
   player.weapon = Math.max(0, Math.min(WEAPONS.length - 1, d.weapon || 0));
   player.inCar = null;
   if (player.busRide) player.busRide = null;
+  if (typeof METRO !== 'undefined') METRO.resetRide();
+  player.camEye = 1.45;
   if (typeof gameMinutes === 'number' && d.minutes) gameMinutes = d.minutes;
   wanted = clamp(d.wanted || 0, 0, 5); wantedTimer = 0; crimeCd = 0;
   missionIndex = Math.max(0, Math.min(MISSION_DEFS.length, d.missionIndex || 0));
@@ -9137,11 +9774,13 @@ function updateAmbient(dt, playing) {
 function update(dt) {
   updateInputState();
   updateWeaponTimers(dt);
-  if (!player.inCar) updatePlayerOnFoot(dt);
+  if (typeof METRO !== 'undefined') METRO.update(dt);
+  if (player.mtrRide) { /* 地铁乘坐中：由 METRO 每帧带动玩家 */ }
+  else if (!player.inCar) updatePlayerOnFoot(dt);
   else if (player.busRide) { /* 公交乘客：车辆由 TRANSIT 接管 */ }
   else updateDriving(dt);
   // 开火
-  if (state === 'playing' && input.firing && !player.inCar) {
+  if (state === 'playing' && input.firing && !player.inCar && !player.mtrRide) {
     var w = currentWeapon();
     if (w.auto || input.fireEdge) tryFire();
   }
@@ -9158,7 +9797,6 @@ function update(dt) {
   updateAmbient(dt, true);
   updateMission(dt);
   updateWanted(dt);
-  if (typeof METRO !== 'undefined') METRO.update(dt);
   // 受伤暗角
   hurtT = Math.max(0, hurtT - dt);
   carTargetT = Math.max(0, carTargetT - dt);
@@ -9244,6 +9882,7 @@ requestAnimationFrame(function () {
 });
 window.__NH = {
   player: player, get state() { return state; }, cars: cars, enemies: enemies, peds: peds, pickups: pickups,
+  buildingRects: buildingRects, resolveCircle: resolveCircle,
   missions: MISSION_DEFS, startGame: startGame, setWantedLevel: setWantedLevel,
   get wanted() { return wanted; }, get curMission() { return curMission; }, get missionIndex() { return missionIndex; },
   input: input, tick: function (dt) { if (state === 'playing') update(dt); },
